@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import * as THREE from 'three';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {pathFor,shade} from './shapes';
 const K=2,CW=800,CH=880,SX=110,SY=121;
 
@@ -18,13 +19,14 @@ const samp=(f,u,v)=>{const x=u*(f.w-1),y=v*(f.h-1),x0=Math.floor(x),y0=Math.floo
   return (g(x0,y0)*(1-fx)+g(x1,y0)*fx)*(1-fy)+(g(x0,y1)*(1-fx)+g(x1,y1)*fx)*fy};
 const ss=t=>{t=Math.min(1,Math.max(0,(t-.5)*2));return t*t*(3-2*t)};
 function buildGeo(d){
-  const f=heightField(d),g=new THREE.PlaneGeometry(4,4.4,SX,SY),p=g.attributes.position;
+  const f=heightField(d),g=new THREE.PlaneGeometry(4,4.4,SX,SY),p=g.attributes.position,n=p.count,z0=new Float32Array(n),hs=new Float32Array(n),col=new Float32Array(n*3);
   for(let j=0;j<=SY;j++)for(let i=0;i<=SX;i++){
-    const u=i/SX,v=j/SY,hh=ss(samp(f,u,v));
-    const wr=.007*Math.sin(u*30+v*7)+.005*Math.sin(v*40-u*13);   // soft fabric wrinkles
-    p.setZ(j*(SX+1)+i,Math.pow(hh,.65)*.42+wr*hh);
+    const k=j*(SX+1)+i,u=i/SX,v=j/SY,hh=ss(samp(f,u,v));
+    const wr=.007*Math.sin(u*30+v*7)+.005*Math.sin(v*40-u*13);
+    z0[k]=Math.pow(hh,.65)*.42+wr*hh;hs[k]=hh;p.setZ(k,z0[k]);
+    const c=.7+.3*Math.pow(hh,.5);col[k*3]=col[k*3+1]=col[k*3+2]=c;   // darker toward the seams, so the garment has depth
   }
-  g.computeVertexNormals();return g;
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.userData={z0,hs};g.computeVertexNormals();return g;
 }
 const weave=(()=>{const c=document.createElement('canvas');c.width=c.height=4;const g=c.getContext('2d');
   g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,2,2);g.fillRect(2,2,2,2);g.fillStyle='rgba(255,255,255,.4)';g.fillRect(2,0,2,2);return c})();
@@ -68,13 +70,13 @@ export default function Shirt3D({pid,color,sleeve='short',view='front',designs,o
     const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(w0,w0*1.1,false);ren.outputColorSpace=THREE.SRGBColorSpace;
     const cv=ren.domElement;cv.style.cssText='width:100%;height:auto;display:block;touch-action:none;cursor:grab';el.appendChild(cv);
     const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1/1.1,.1,50);cam.position.set(0,0,12.5);
-    scene.add(new THREE.HemisphereLight(0xffffff,0x8892a6,1.1));
-    const k=new THREE.DirectionalLight(0xffffff,1.9);k.position.set(3,5,6);scene.add(k);
-    const r=new THREE.DirectionalLight(0xbcd0ff,1.1);r.position.set(-4,2,-6);scene.add(r);
+    scene.add(new THREE.HemisphereLight(0xffffff,0x8892a6,.5));const pm=new THREE.PMREMGenerator(ren);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
+    const k=new THREE.DirectionalLight(0xffffff,1.2);k.position.set(3,5,6);scene.add(k);
+    const r=new THREE.DirectionalLight(0xbcd0ff,.8);r.position.set(-4,2,-6);scene.add(r);
     const geo=buildGeo(pathFor(pid,sleeveKey));
     const mk=()=>{const c=document.createElement('canvas'),b=document.createElement('canvas');c.width=b.width=CW;c.height=b.height=CH;
       const t=new THREE.CanvasTexture(c),bt=new THREE.CanvasTexture(b);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;bt.anisotropy=8;
-      return {c,b,m:new THREE.MeshStandardMaterial({map:t,bumpMap:bt,bumpScale:.9,roughness:.93,metalness:0,alphaTest:.5}),t,bt}};
+      return {c,b,m:new THREE.MeshPhysicalMaterial({map:t,bumpMap:bt,bumpScale:.9,roughness:.9,metalness:0,alphaTest:.5,sheen:1,sheenRoughness:.55,sheenColor:new THREE.Color(0xffffff),vertexColors:true,envMapIntensity:.75}),t,bt}};
     const F=mk(),B=mk();
     const group=new THREE.Group();scene.add(group);
     const front=new THREE.Mesh(geo,F.m);front.position.z=.012;
@@ -83,7 +85,7 @@ export default function Shirt3D({pid,color,sleeve='short',view='front',designs,o
     if(pid==='hoodie'){const hd=new THREE.Mesh(new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI/2),hoodM);hd.scale.set(.62,.6,.4);hd.position.set(0,1.38,-.12);group.add(hd)}
     const sc=document.createElement('canvas');sc.width=sc.height=128;const sg=sc.getContext('2d'),rg=sg.createRadialGradient(64,64,4,64,64,62);rg.addColorStop(0,'rgba(0,0,0,.5)');rg.addColorStop(1,'rgba(0,0,0,0)');sg.fillStyle=rg;sg.fillRect(0,0,128,128);
     const sh=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=-2.35;scene.add(sh);
-    const st={rot:0,vel:0,target:D.current.view==='back'?Math.PI:0,mode:null,lx:0,off:{x:0,y:0},disp:{}};
+    const st={rot:-Math.PI*1.7,vel:0,target:D.current.view==='back'?Math.PI:0,mode:null,lx:0,off:{x:0,y:0},disp:{}};
     const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
     const hit=e=>{const rc=cv.getBoundingClientRect();mv.set(((e.clientX-rc.left)/rc.width)*2-1,-((e.clientY-rc.top)/rc.height)*2+1);ray.setFromCamera(mv,cam);const hs=ray.intersectObjects([front,back]);if(!hs.length)return null;return {side:hs[0].object===front?'front':'back',x:hs[0].uv.x*400,y:(1-hs[0].uv.y)*440}};
     cv.onpointerdown=e=>{const q=D.current,hh=hit(e);st.mode='rot';st.lx=e.clientX;st.vel=0;
@@ -96,10 +98,13 @@ export default function Shirt3D({pid,color,sleeve='short',view='front',designs,o
     const repaint=()=>{const q=D.current,s=S.current;if(!s.imgs)return;
       ['front','back'].forEach(side=>{const o=side==='front'?F:B,dz=q.designs[side];if(q.animate&&dz&&!st.disp[side])st.disp[side]={x:dz.x,y:dz.y,size:dz.size};const dd=dz&&{...dz,...(st.disp[side]||{})};paint(o.c,o.b,side,pid,s.color,sleeveKey,dd,s.imgs[side]);o.t.needsUpdate=o.bt.needsUpdate=true})};
     S.current={...S.current,repaint,st,hoodM,F,B};
-    const t0=performance.now();
+    const t0=performance.now();let frame=0;
     const tick=()=>{const t=performance.now()-t0,q=D.current;
       if(!st.mode){st.vel*=.93;st.target+=st.vel}
-      st.rot+=(st.target-st.rot)*.12;group.rotation.y=st.rot;group.rotation.x=Math.sin(t/1900)*.03;group.position.y=Math.sin(t/1500)*.04;
+      st.rot+=(st.target-st.rot)*.12;group.rotation.y=st.rot;group.rotation.x=Math.sin(t/1900)*.03;group.position.y=Math.sin(t/1500)*.04;group.rotation.z=Math.sin(t/2300)*.012;
+      {const gd=geo.userData,pp=geo.attributes.position,tt=t/1000;   // cloth flutter: the hem and sleeves move most
+        for(let j=0;j<=SY;j++){const v=j/SY,w=.15+v*v*1.3;for(let i=0;i<=SX;i++){const k=j*(SX+1)+i,hh=gd.hs[k];if(hh<.02)continue;const u=i/SX;pp.setZ(k,gd.z0[k]+hh*w*(.016*Math.sin(tt*1.7+u*7+v*5)+.008*Math.sin(tt*2.9-u*5+v*9)))}}
+        pp.needsUpdate=true;if(frame++%2===0)geo.computeVertexNormals()}
       if(q.animate){let moved=false;['front','back'].forEach(side=>{const dz=q.designs[side];if(!dz)return;const c=st.disp[side]||(st.disp[side]={x:dz.x,y:dz.y,size:dz.size});
         ['x','y','size'].forEach(kk=>{const df=dz[kk]-c[kk];if(Math.abs(df)>.15){c[kk]+=df*.1;moved=true}})});if(moved)repaint()}
       ren.render(scene,cam);raf=requestAnimationFrame(tick)};tick();

@@ -3,6 +3,7 @@ import Home from './Home';
 import Studio from './Studio';
 import Admin from './Admin';
 import AuthPage from './AuthPage';
+import Footer from './Footer';
 import { useAuth } from './auth';
 export const go = (id) => {
   const e = document.getElementById(id);
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
       </Routes>
+      <Footer />
     </>
   );
 }

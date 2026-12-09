@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
-import Flat from './Flat';import {api,imgSrc} from './api';import {useAuth} from './auth';
+import Flat from './Flat';import PhotoStage from './PhotoStage';import {api,imgSrc} from './api';import {useAuth} from './auth';
 function useLoad(fn){const [d,setD]=useState(null),[e,setE]=useState('');const run=()=>fn().then(setD).catch(x=>setE(x.message));useEffect(()=>{run()},[]);return [d,e,run]}
 const STATUS=['new','in_production','shipped','delivered','cancelled'];
 const SHAPES={tee:'T-shirt',polo:'Polo',drop:'Drop shoulder',hoodie:'Hoodie',wtop:'Women’s top'};
@@ -12,7 +12,7 @@ function Orders(){
   return <div className="orders">{o.map(x=>{const fr=x.designs.find(d=>d.side==='front'),bk=x.designs.find(d=>d.side==='back'),dz=d=>d&&{src:d.image_url,x:d.x,y:d.y,size:d.size};
     const base=x.product_base||'tee';
     return <article key={x.id} className="order box">
-      <div className="prev">{x.product_image&&fr&&fr.photo_x!=null?<div className="photobox"><img className="photo" src={imgSrc(x.product_image)} alt="Product photo"/><img className="overlay" src={fr.image_url} alt="Design" style={{left:fr.photo_x+'%',top:fr.photo_y+'%',width:fr.size/4+'%'}}/></div>:<Flat pid={base} color={x.color} sleeve={x.sleeve} side="front" design={dz(fr)}/>}<span className="cap">Front{x.product_image&&fr&&fr.photo_x!=null?' (on the product photo)':''}</span></div>
+      <div className="prev">{x.product_image&&fr&&fr.photo_x!=null?<PhotoStage photo={imgSrc(x.product_image)} name="Product photo" design={{src:fr.image_url,px:fr.photo_x,py:fr.photo_y,size:fr.size,mode:fr.method}}/>:<Flat pid={base} color={x.color} sleeve={x.sleeve} side="front" design={dz(fr)}/>}<span className="cap">Front{x.product_image&&fr&&fr.photo_x!=null?' (on the product photo)':''}</span></div>
       <div className="prev"><Flat pid={base} color={x.color} sleeve={x.sleeve} side="back" design={dz(bk)}/><span className="cap">Back</span></div>
       <div className="prev">{x.designs.map(d=><div key={d.id}><img className="dz" src={d.image_url} alt={d.side+' design'}/><span className="cap">{d.side} design · {d.zone} · {d.method}</span></div>)}</div>
       <div><h3>{x.code}</h3><p>{x.product_name}, {x.sleeve} sleeves, size {x.size}, qty {x.qty}<br/>{x.customer.name}, {x.customer.phone}<br/>{x.customer.address}</p><p><b>Rs. {x.total.toLocaleString()}</b></p>

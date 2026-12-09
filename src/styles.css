@@ -85,3 +85,4 @@ input:focus,select:focus,textarea:focus{border-color:var(--ac);outline:none}inpu
 .photobox{position:relative;line-height:0}.photobox .photo{aspect-ratio:auto;object-fit:fill;width:100%;height:auto;border-radius:16px}
 .overlay{position:absolute;transform:translate(-50%,-50%);cursor:grab;touch-action:none;user-select:none;height:auto}.overlay:active{cursor:grabbing}.overlay.emb{filter:drop-shadow(0 1px 1px rgba(0,0,0,.55)) contrast(1.05)}
 .live{margin:14px auto 4px;max-width:280px}.overlay.still{cursor:default;pointer-events:none}
+.photobox canvas{width:100%;height:auto;display:block;border-radius:16px;touch-action:none}

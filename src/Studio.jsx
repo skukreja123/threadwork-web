@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Link,useNavigate,useParams} from 'react-router-dom';
-import Shirt3D from './Shirt3D';import PhotoStage from './PhotoStage';import {COLORS,fileToDataUrl,zonesFor} from './shapes';import {api,imgSrc} from './api';import {useAuth} from './auth';
+import Shirt3D from './Shirt3D';import PhotoStage from './PhotoStage';import {COLORS,fileToDataUrl,removeWhite,zonesFor} from './shapes';import {api,imgSrc} from './api';import {useAuth} from './auth';
 
 export default function Studio(){
   const {id}=useParams(),{user,openLogin}=useAuth(),[p,setP]=useState(null),[err,setErr]=useState('');
@@ -40,6 +40,7 @@ function Inner({p,user,openLogin}){
         {p.sleeves&&!sl0&&<><h4>Sleeves</h4><div className="row"><button className={'chip'+(sleeve==='short'?' on':'')} onClick={()=>setSleeve('short')}>Short</button><button className={'chip'+(sleeve==='full'?' on':'')} onClick={()=>setSleeve('full')}>Full (+Rs. 300)</button></div></>}</div>
       <div className="box"><h4>Picture for the {view}</h4><input type="file" accept="image/*" aria-label="Upload a picture" onChange={async e=>{const fl=e.target.files[0];if(fl)add(await fileToDataUrl(fl))}}/>
         <label htmlFor="ai">Or generate one with AI</label><div className="row nw"><input id="ai" placeholder="e.g. neon tiger" value={prompt} onChange={e=>setPrompt(e.target.value)}/><button className="btn" disabled={!prompt.trim()} onClick={gen}>Generate</button></div>
+        {cur&&<div style={{marginTop:10}}><button className="chip" onClick={async()=>add(await removeWhite(cur.src))}>Remove white background</button></div>}
         {msg&&<p className="hint">{msg}</p>}
         {gallery.length>0&&<div className="thumbs">{gallery.map(u=><button key={u} className={u===cur?.src?'on':''} onClick={()=>add(u)}><img src={u} alt="Your picture"/></button>)}</div>}</div>
       {cur&&<><div className="box"><h4>Where it goes ({view})</h4><div className="row">{zones.map(z=><button key={z.k} className={'chip'+(cur.zone===z.k?' on':'')} onClick={()=>snap(z)}>{z.k}</button>)}</div>

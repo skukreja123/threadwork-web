@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
 import Flat from './Flat';
 import { api, imgSrc } from './api';
@@ -83,6 +83,7 @@ function Progress() {
 }
 export default function Home() {
   const nav = useNavigate(),
+    { hash } = useLocation(),
     { user, openLogin } = useAuth();
   const [list, setList] = useState(null),
     [loadErr, setLoadErr] = useState(''),
@@ -103,6 +104,12 @@ export default function Home() {
       );
   };
   useEffect(load, []);
+  useEffect(() => {
+    if (!hash) return;
+    requestAnimationFrame(() =>
+      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+    );
+  }, [hash]);
   useEffect(() => {
     const t = setInterval(() => setI((v) => (v + 1) % SPOTS.length), 3200);
     return () => clearInterval(t);
@@ -353,25 +360,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <footer className="foot">
-        <div className="wrap footin">
-          <span className="logo">
-            thread<i>work</i>
-          </span>
-          <nav>
-            {[
-              ['collection', 'Collection'],
-              ['plans', 'Plans'],
-              ['contact', 'Contact'],
-            ].map((l) => (
-              <button key={l[0]} className="lnk" onClick={() => go(l[0])}>
-                {l[1]}
-              </button>
-            ))}
-          </nav>
-          <span className="mu">© {new Date().getFullYear()} Threadwork</span>
-        </div>
-      </footer>
       {toast && (
         <div className="toast" role="status">
           {toast}

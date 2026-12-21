@@ -1,5 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 
+const theme = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const blend = (name, percent) => `color-mix(in srgb, ${theme(name)} ${percent}%, transparent)`;
+
 /** Paints the design into the real photo. The photo's own brightness (folds, shadows, fabric weave) shades the ink, so it looks printed, not pasted. */
 function paintPhoto(canvas,photo,dimg,d){
   const W=photo.naturalWidth,H=photo.naturalHeight;canvas.width=W;canvas.height=H;
@@ -23,8 +26,8 @@ function paintPhoto(canvas,photo,dimg,d){
   lg.putImageData(ld,0,0);
   if(emb){   // raised stitches with a soft shadow underneath
     lg.globalCompositeOperation='source-atop';lg.lineWidth=Math.max(1,dw/150);
-    for(let i=-dh;i<dw;i+=Math.max(3,dw/60)){lg.strokeStyle='rgba(0,0,0,.28)';lg.beginPath();lg.moveTo(i,0);lg.lineTo(i+dh,dh);lg.stroke();lg.strokeStyle='rgba(255,255,255,.22)';lg.beginPath();lg.moveTo(i+lg.lineWidth*1.6,0);lg.lineTo(i+lg.lineWidth*1.6+dh,dh);lg.stroke()}
-    g.save();g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=Math.max(2,dw/80);g.shadowOffsetY=Math.max(1,dw/150);g.drawImage(L,x0,y0);g.restore();
+    for(let i=-dh;i<dw;i+=Math.max(3,dw/60)){lg.strokeStyle=blend('--accent',45);lg.beginPath();lg.moveTo(i,0);lg.lineTo(i+dh,dh);lg.stroke();lg.strokeStyle=blend('--surface',22);lg.beginPath();lg.moveTo(i+lg.lineWidth*1.6,0);lg.lineTo(i+lg.lineWidth*1.6+dh,dh);lg.stroke()}
+    g.save();g.shadowColor=blend('--ink',55);g.shadowBlur=Math.max(2,dw/80);g.shadowOffsetY=Math.max(1,dw/150);g.drawImage(L,x0,y0);g.restore();
   }else g.drawImage(L,x0,y0);
 }
 const clamp=v=>Math.max(0,Math.min(100,v));

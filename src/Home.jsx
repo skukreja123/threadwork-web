@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
 import Flat from './Flat';
@@ -6,10 +6,11 @@ import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 import { go } from './App';
 
-const MARK =
+const theme = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const makeMark = () =>
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#fff"/><circle cx="50" cy="50" r="44" fill="none" stroke="#2f4bff" stroke-width="5" stroke-dasharray="9 6"/><text x="50" y="62" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="34" fill="#12141a">TW</text></svg>'
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="${theme('--surface')}"/><circle cx="50" cy="50" r="44" fill="none" stroke="${theme('--accent')}" stroke-width="5" stroke-dasharray="9 6"/><text x="50" y="62" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="34" fill="${theme('--ink')}">TW</text></svg>`
   );
 const SPOTS = [
   { k: 'Left chest', x: 245, y: 140, s: 54 },
@@ -85,6 +86,7 @@ export default function Home() {
   const nav = useNavigate(),
     { hash } = useLocation(),
     { user, openLogin } = useAuth();
+  const mark = useMemo(makeMark, []);
   const [list, setList] = useState(null),
     [loadErr, setLoadErr] = useState(''),
     [sec, setSec] = useState('All'),
@@ -125,7 +127,7 @@ export default function Home() {
   const q = SPOTS[i],
     emb = i % 2 === 1,
     designs = {
-      front: { src: MARK, x: q.x, y: q.y, size: q.s, mode: emb ? 'embroidery' : 'print' },
+      front: { src: mark, x: q.x, y: q.y, size: q.s, mode: emb ? 'embroidery' : 'print' },
       back: null,
     };
   const shown = (list || []).filter(
@@ -177,7 +179,7 @@ export default function Home() {
           </ul>
         </div>
         <div className="stage">
-          <Shirt3D pid="tee" color="#14213d" designs={designs} view="front" animate />
+          <Shirt3D pid="tee" color="#15171C" designs={designs} view="front" animate />
           <div className="spots" aria-live="off">
             {SPOTS.map((s, k) => (
               <span key={s.k} className={'spot' + (k === i ? ' on' : '')}>

@@ -3,6 +3,7 @@ import Home from './Home';
 import Studio from './Studio';
 import Admin from './Admin';
 import AuthPage from './AuthPage';
+import About from './About';
 import Footer from './Footer';
 import { useAuth } from './auth';
 export const go = (id) => {
@@ -12,15 +13,17 @@ export const go = (id) => {
 function Header() {
   const { user, logout } = useAuth(),
     { pathname } = useLocation(),
-    home = pathname === '/';
-  if (pathname === '/login' || pathname === '/signup') return null;
+    home = pathname === '/',
+    authPage = pathname === '/login' || pathname === '/signup';
   const staff = user && ['admin', 'staff'].includes(user.role);
   return (
     <header className="nav">
       <div className="wrap navin">
-        <Link to="/" className="logo">
-          thread<i>work</i>
-        </Link>
+        {!authPage && (
+          <Link to="/" className="logo">
+            thread<i>work</i>
+          </Link>
+        )}
         <nav>
           {home &&
             ['collection', 'plans', 'contact'].map((s) => (
@@ -28,6 +31,9 @@ function Header() {
                 {s[0].toUpperCase() + s.slice(1)}
               </button>
             ))}
+          <Link to="/about" className="lnk">
+            About
+          </Link>
           {staff && (
             <Link to="/admin" className="btn ghost sm">
               Admin portal
@@ -62,6 +68,7 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
+        <Route path="/about" element={<About />} />
       </Routes>
       <Footer />
     </>

@@ -35,16 +35,16 @@ export default function AuthPage({ mode }) {
           </ul>
         </div>
         <svg viewBox="0 0 400 440" className="sideshirt" aria-hidden="true">
-          <path d={PATHS.s} fill="rgba(255,255,255,.07)" />
+          <path d={PATHS.s} className="shirtwash" />
           <path d={PATHS.s} className="stitchw" fill="none" />
-          <circle cx="245" cy="140" r="27" fill="#fff" />
+          <circle cx="245" cy="140" r="27" className="shirtmark" />
           <text
             x="245"
             y="151"
             textAnchor="middle"
             fontWeight="800"
             fontSize="28"
-            fill="#12141a"
+            className="shirtmark-text"
             fontFamily="Arial,sans-serif"
           >
             TW

@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {pathFor,shade} from './shapes';
 const K=2,CW=800,CH=880,SX=110,SY=121;
+const theme=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const blend=(name,percent)=>`color-mix(in srgb, ${theme(name)} ${percent}%, transparent)`;
 
 /* A blurred silhouette becomes a height map, so the garment is "inflated" like fabric with a body inside. */
 function heightField(d){
   const w=100,h=110,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
-  g.scale(w/400,h/440);g.fillStyle='#fff';g.fill(new Path2D(d));
+  g.scale(w/400,h/440);g.fillStyle=theme('--surface');g.fill(new Path2D(d));
   const px=g.getImageData(0,0,w,h).data;let a=new Float32Array(w*h);for(let i=0;i<w*h;i++)a[i]=px[i*4+3]/255;
   const blur=(src,r)=>{const t=new Float32Array(w*h),o=new Float32Array(w*h);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=src[y*w+Math.min(w-1,Math.max(0,x+k))];t[y*w+x]=s/(2*r+1)}
@@ -28,15 +30,16 @@ function buildGeo(d){
   }
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.userData={z0,hs};g.computeVertexNormals();return g;
 }
-const weave=(()=>{const c=document.createElement('canvas');c.width=c.height=4;const g=c.getContext('2d');
-  g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,2,2);g.fillRect(2,2,2,2);g.fillStyle='rgba(255,255,255,.4)';g.fillRect(2,0,2,2);return c})();
+let weave;
+const getWeave=()=>{if(weave)return weave;const c=document.createElement('canvas');c.width=c.height=4;const g=c.getContext('2d');
+  g.globalAlpha=.55;g.fillStyle=theme('--ink');g.fillRect(0,0,2,2);g.fillRect(2,2,2,2);g.globalAlpha=.4;g.fillStyle=theme('--surface');g.fillRect(2,0,2,2);weave=c;return c};
 
 /* Paints the colour map and the bump map. Embroidery gets raised satin stitches in the bump map, so light catches it. */
 function paint(c,b,side,pid,color,sleeve,dz,img){
   const d=pathFor(pid,sleeve),e=shade(color,-45),P=new Path2D(d);
   const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,CW,CH);x.save();x.setTransform(K,0,0,K,0,0);x.clip(P);
   x.fillStyle=color;x.fillRect(0,0,400,440);
-  const gr=x.createLinearGradient(0,0,400,0);gr.addColorStop(0,'rgba(0,0,0,.1)');gr.addColorStop(.5,'rgba(255,255,255,.06)');gr.addColorStop(1,'rgba(0,0,0,.12)');x.fillStyle=gr;x.fillRect(0,0,400,440);
+  const gr=x.createLinearGradient(0,0,400,0);gr.addColorStop(0,blend('--ink',10));gr.addColorStop(.5,blend('--surface',6));gr.addColorStop(1,blend('--ink',12));x.fillStyle=gr;x.fillRect(0,0,400,440);
   x.strokeStyle=e;x.lineJoin='round';
   const st=(p,w,fill)=>{const Q=new Path2D(p);if(fill){x.fillStyle=fill;x.fill(Q)}x.lineWidth=w;x.stroke(Q)};
   st(d,6);
@@ -44,16 +47,16 @@ function paint(c,b,side,pid,color,sleeve,dz,img){
   else if(pid==='polo'){st('M130 62L175 108L200 82L225 108L270 62Z',2,shade(color,-20));st('M200 82V170',2);[110,135,160].forEach(y=>{x.fillStyle=e;x.beginPath();x.arc(200,y,3,0,7);x.fill()})}
   else if(pid==='hoodie'){st('M150 75Q200 115 250 75',3);st('M165 330H235L250 380H150Z',2)}
   else st('M130 62Q200 100 270 62',6);
-  const y=b.getContext('2d');y.setTransform(1,0,0,1,0,0);y.fillStyle='#707070';y.fillRect(0,0,CW,CH);y.globalAlpha=.5;y.fillStyle=y.createPattern(weave,'repeat');y.fillRect(0,0,CW,CH);y.globalAlpha=1;
+  const y=b.getContext('2d');y.setTransform(1,0,0,1,0,0);y.fillStyle=theme('--stone');y.fillRect(0,0,CW,CH);y.globalAlpha=.5;y.fillStyle=y.createPattern(getWeave(),'repeat');y.fillRect(0,0,CW,CH);y.globalAlpha=1;
   if(dz&&img){
     const ar=img.width/img.height;let w=dz.size,h=dz.size;if(ar>1)h=w/ar;else w=h*ar;
     if(dz.mode==='embroidery'){
       const ow=Math.ceil(w*K),oh=Math.ceil(h*K),mk=()=>{const o=document.createElement('canvas');o.width=ow;o.height=oh;const q=o.getContext('2d');q.drawImage(img,0,0,ow,oh);return [o,q]};
       const lines=(q,c1,c2)=>{q.globalCompositeOperation='source-atop';q.lineWidth=1.5;for(let i=-oh;i<ow;i+=5){q.strokeStyle=c1;q.beginPath();q.moveTo(i,0);q.lineTo(i+oh,oh);q.stroke();q.strokeStyle=c2;q.beginPath();q.moveTo(i+2.5,0);q.lineTo(i+2.5+oh,oh);q.stroke()}};
-      const [o,q]=mk();lines(q,'rgba(0,0,0,.3)','rgba(255,255,255,.25)');
-      const [bo,bq]=mk();bq.globalCompositeOperation='source-in';bq.fillStyle='#fff';bq.fillRect(0,0,ow,oh);lines(bq,'rgba(0,0,0,.6)','rgba(255,255,255,0)');
+      const [o,q]=mk();lines(q,blend('--accent',45),blend('--surface',25));
+      const [bo,bq]=mk();bq.globalCompositeOperation='source-in';bq.fillStyle=theme('--surface');bq.fillRect(0,0,ow,oh);lines(bq,theme('--accent'),blend('--surface',0));
       y.drawImage(bo,(dz.x-w/2)*K,(dz.y-h/2)*K);
-      x.save();x.shadowColor='rgba(0,0,0,.65)';x.shadowBlur=5;x.shadowOffsetY=2;x.drawImage(o,dz.x-w/2,dz.y-h/2,w,h);x.restore();
+      x.save();x.shadowColor=blend('--ink',65);x.shadowBlur=5;x.shadowOffsetY=2;x.drawImage(o,dz.x-w/2,dz.y-h/2,w,h);x.restore();
     }else{x.globalAlpha=.94;x.drawImage(img,dz.x-w/2,dz.y-h/2,w,h);x.globalAlpha=1}
   }
   x.restore();x.save();x.globalAlpha=.06;x.fillStyle=x.createPattern(weave,'repeat');x.globalCompositeOperation='source-atop';x.fillRect(0,0,CW,CH);x.restore();  // fabric texture shows through the ink
@@ -70,20 +73,20 @@ export default function Shirt3D({pid,color,sleeve='short',view='front',designs,o
     const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(w0,w0*1.1,false);ren.outputColorSpace=THREE.SRGBColorSpace;
     const cv=ren.domElement;cv.style.cssText='width:100%;height:auto;display:block;touch-action:none;cursor:grab';el.appendChild(cv);
     const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1/1.1,.1,50);cam.position.set(0,0,12.5);
-    scene.add(new THREE.HemisphereLight(0xffffff,0x8892a6,.5));const pm=new THREE.PMREMGenerator(ren);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
-    const k=new THREE.DirectionalLight(0xffffff,1.2);k.position.set(3,5,6);scene.add(k);
-    const r=new THREE.DirectionalLight(0xbcd0ff,.8);r.position.set(-4,2,-6);scene.add(r);
+    scene.add(new THREE.HemisphereLight(theme('--surface'),theme('--stone'),.5));const pm=new THREE.PMREMGenerator(ren);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
+    const k=new THREE.DirectionalLight(theme('--surface'),1.2);k.position.set(3,5,6);scene.add(k);
+    const r=new THREE.DirectionalLight(theme('--accent'),.8);r.position.set(-4,2,-6);scene.add(r);
     const geo=buildGeo(pathFor(pid,sleeveKey));
     const mk=()=>{const c=document.createElement('canvas'),b=document.createElement('canvas');c.width=b.width=CW;c.height=b.height=CH;
       const t=new THREE.CanvasTexture(c),bt=new THREE.CanvasTexture(b);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;bt.anisotropy=8;
-      return {c,b,m:new THREE.MeshPhysicalMaterial({map:t,bumpMap:bt,bumpScale:.9,roughness:.9,metalness:0,alphaTest:.5,sheen:1,sheenRoughness:.55,sheenColor:new THREE.Color(0xffffff),vertexColors:true,envMapIntensity:.75}),t,bt}};
+      return {c,b,m:new THREE.MeshPhysicalMaterial({map:t,bumpMap:bt,bumpScale:.9,roughness:.9,metalness:0,alphaTest:.5,sheen:1,sheenRoughness:.55,sheenColor:new THREE.Color(theme('--surface')),vertexColors:true,envMapIntensity:.75}),t,bt}};
     const F=mk(),B=mk();
     const group=new THREE.Group();scene.add(group);
     const front=new THREE.Mesh(geo,F.m);front.position.z=.012;
     const back=new THREE.Mesh(geo,B.m);back.rotation.y=Math.PI;back.position.z=-.012;group.add(front,back);
     const hoodM=new THREE.MeshStandardMaterial({roughness:.95});
     if(pid==='hoodie'){const hd=new THREE.Mesh(new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI/2),hoodM);hd.scale.set(.62,.6,.4);hd.position.set(0,1.38,-.12);group.add(hd)}
-    const sc=document.createElement('canvas');sc.width=sc.height=128;const sg=sc.getContext('2d'),rg=sg.createRadialGradient(64,64,4,64,64,62);rg.addColorStop(0,'rgba(0,0,0,.5)');rg.addColorStop(1,'rgba(0,0,0,0)');sg.fillStyle=rg;sg.fillRect(0,0,128,128);
+    const sc=document.createElement('canvas');sc.width=sc.height=128;const sg=sc.getContext('2d'),rg=sg.createRadialGradient(64,64,4,64,64,62);rg.addColorStop(0,blend('--ink',50));rg.addColorStop(1,blend('--ink',0));sg.fillStyle=rg;sg.fillRect(0,0,128,128);
     const sh=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=-2.35;scene.add(sh);
     const st={rot:-Math.PI*1.7,vel:0,target:D.current.view==='back'?Math.PI:0,mode:null,lx:0,off:{x:0,y:0},disp:{}};
     const ray=new THREE.Raycaster(),mv=new THREE.Vector2();

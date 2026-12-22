@@ -113,7 +113,7 @@ function Inner({ p, user, openLogin }) {
       const r = await api.ai(prompt);
       if (!r.imageUrl)
         throw new Error('The generator sent back no picture. Try a different description.');
-      add(r.imageUrl);
+      add(imgSrc(r.imageUrl)); // the backend answers with /uploads/..., which lives on the API server
       setMsg(r.remaining != null ? r.remaining + ' AI picture(s) left on your plan.' : '');
     } catch (e) {
       setMsg(

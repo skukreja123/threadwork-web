@@ -68,7 +68,8 @@ export function fileToDataUrl(file) {
   });
 }
 
-export const COLORS = ['#ffffff', '#1b1b1f', '#2b59ff', '#c0392b', '#2e7d5b', '#f2c14e', '#8e8e93'];
+// colours customers can choose; the product photo is dyed to match, so keep to colours that dye cleanly
+export const COLORS = ['#ffffff', '#1b1b1f'];
 export const COLOR_NAMES = {
   '#ffffff': 'White',
   '#1b1b1f': 'Black',
@@ -80,48 +81,101 @@ export const COLOR_NAMES = {
 };
 
 /** Makes the white background around a picture transparent (only white connected to the edge, so white inside the picture stays). */
-export function removeWhite(src) {
-  return new Promise((res) => {
+/**
+ * Cuts the background off a picture and returns a transparent PNG trimmed to the artwork.
+ * The background is whatever colour runs along the picture's edges (white from AI, or any plain colour);
+ * it is removed only where it touches the edge, so white inside the artwork (eyes, wing spots) stays.
+ * Edge pixels get partial transparency and lose the background's tint, so there is no white halo.
+ */
+export function cutBackground(src) {
+  return new Promise((res, rej) => {
     const im = new Image();
+    im.crossOrigin = 'anonymous'; // AI pictures come from the API server; without this the canvas can't be read
+    im.onerror = () => rej(new Error('That picture could not be loaded.'));
     im.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = im.width;
-      c.height = im.height;
-      const g = c.getContext('2d');
+      const w = im.naturalWidth,
+        h = im.naturalHeight,
+        c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
       g.drawImage(im, 0, 0);
-      const d = g.getImageData(0, 0, c.width, c.height),
-        p = d.data,
-        w = c.width,
-        h = c.height,
-        seen = new Uint8Array(w * h),
+      const d = g.getImageData(0, 0, w, h),
+        p = d.data;
+      // background colour: the median of the edge pixels
+      const ch = [[], [], []],
+        take = (i) => ch.forEach((a, k) => a.push(p[i * 4 + k]));
+      for (let x = 0; x < w; x += 2) (take(x), take((h - 1) * w + x));
+      for (let y = 0; y < h; y += 2) (take(y * w), take(y * w + w - 1));
+      const bg = ch.map((a) => a.sort((x, y) => x - y)[a.length >> 1]);
+      const dist = (i) => Math.hypot(p[i * 4] - bg[0], p[i * 4 + 1] - bg[1], p[i * 4 + 2] - bg[2]);
+      const seen = new Uint8Array(w * h),
         st = [];
       const push = (i) => {
-        if (!seen[i] && p[i * 4 + 3] > 0 && Math.min(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) >= 228) {
+        if (!seen[i] && p[i * 4 + 3] > 0 && dist(i) < 46) {
           seen[i] = 1;
           st.push(i);
         }
       };
-      for (let x = 0; x < w; x++) {
-        push(x);
-        push((h - 1) * w + x);
-      }
-      for (let y = 0; y < h; y++) {
-        push(y * w);
-        push(y * w + w - 1);
-      }
+      for (let x = 0; x < w; x++) (push(x), push((h - 1) * w + x));
+      for (let y = 0; y < h; y++) (push(y * w), push(y * w + w - 1));
       while (st.length) {
-        const i = st.pop();
-        p[i * 4 + 3] = 0;
-        const x = i % w,
+        const i = st.pop(),
+          x = i % w,
           y = (i / w) | 0;
         if (x > 0) push(i - 1);
         if (x < w - 1) push(i + 1);
         if (y > 0) push(i - w);
         if (y < h - 1) push(i + w);
       }
+      for (let i = 0; i < w * h; i++) if (seen[i]) p[i * 4 + 3] = 0;
+      // soften the cut edge and take the background's colour out of it
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (seen[i]) continue;
+          const nearCut =
+            (x > 0 && seen[i - 1]) ||
+            (x < w - 1 && seen[i + 1]) ||
+            (y > 0 && seen[i - w]) ||
+            (y < h - 1 && seen[i + w]);
+          if (!nearCut) continue;
+          const a = Math.min(1, Math.max(0.05, (dist(i) - 20) / 90));
+          for (let k = 0; k < 3; k++)
+            p[i * 4 + k] = Math.max(
+              0,
+              Math.min(255, Math.round((p[i * 4 + k] - bg[k] * (1 - a)) / a))
+            );
+          p[i * 4 + 3] = Math.round(p[i * 4 + 3] * a);
+        }
+      // trim to the artwork, so its size and position on the shirt match what you see
+      let x0 = w,
+        y0 = h,
+        x1 = -1,
+        y1 = -1;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++)
+          if (p[(y * w + x) * 4 + 3] > 24) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
       g.putImageData(d, 0, 0);
-      res(c.toDataURL('image/png'));
+      if (x1 < 0) return res(c.toDataURL('image/png')); // nothing left: keep it as it was
+      const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02),
+        o = document.createElement('canvas');
+      x0 = Math.max(0, x0 - pad);
+      y0 = Math.max(0, y0 - pad);
+      x1 = Math.min(w - 1, x1 + pad);
+      y1 = Math.min(h - 1, y1 + pad);
+      o.width = x1 - x0 + 1;
+      o.height = y1 - y0 + 1;
+      o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+      res(o.toDataURL('image/png'));
     };
     im.src = src;
   });
 }
+/** Old name, kept so nothing that still calls it breaks. */
+export const removeWhite = cutBackground;

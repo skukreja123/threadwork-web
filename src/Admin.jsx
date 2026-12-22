@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Flat from './Flat';
-import PhotoStage, { PhotoFitter } from './PhotoStage';
+import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoStage';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 function useLoad(fn) {
@@ -256,6 +256,12 @@ function Products() {
                     }))
                   }
                 />
+                <ColourPhotos
+                  url={f.imageUrl}
+                  side="front"
+                  onChange={(fn) => setF((x) => ({ ...x, imageUrl: fn(x.imageUrl) }))}
+                  onError={setEr}
+                />
                 <button className="chip" onClick={() => setF({ ...f, imageUrl: '' })}>
                   Remove front photo
                 </button>
@@ -293,6 +299,12 @@ function Products() {
                         (u.includes('#') ? '#' + u.split('#')[1] : ''),
                     }))
                   }
+                />
+                <ColourPhotos
+                  url={f.backImageUrl}
+                  side="back"
+                  onChange={(fn) => setF((x) => ({ ...x, backImageUrl: fn(x.backImageUrl) }))}
+                  onError={setEr}
                 />
                 <button className="chip" onClick={() => setF({ ...f, backImageUrl: '' })}>
                   Remove back photo
@@ -398,6 +410,53 @@ function Products() {
     </div>
   );
 }
+/** Optional photos of the same product in each colour, shown in the studio instead of dyeing the main photo. */
+function ColourPhotos({ url, side, onChange, onError }) {
+  return (
+    <div className="colour-photos">
+      {[
+        ['white', '#ffffff'],
+        ['black', '#1b1b1f'],
+      ].map(([key, hex]) => {
+        const cur = colourPhoto(url, hex);
+        return (
+          <div key={key}>
+            <label htmlFor={side + key}>
+              {side === 'front' ? 'Front' : 'Back'} photo in {key} (optional)
+            </label>
+            <input
+              id={side + key}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={async (ev) => {
+                const fl = ev.target.files[0];
+                if (!fl) return;
+                try {
+                  const r = await api.admin.upload(fl);
+                  onChange((u) => withColourPhoto(u, key, r.url));
+                } catch (x) {
+                  onError(x.message);
+                }
+              }}
+            />
+            {cur && (
+              <div className="row">
+                <img className="tthumb" src={imgSrc(cur)} alt={side + ' photo in ' + key} />
+                <button
+                  className="chip"
+                  onClick={() => onChange((u) => withColourPhoto(u, key, null))}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Users({ me }) {
   const [u, e, run] = useLoad(api.admin.users);
   if (e) return <p className="err">{e}</p>;

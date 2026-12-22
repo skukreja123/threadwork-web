@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Flat from './Flat';
-import PhotoStage from './PhotoStage';
+import PhotoStage, { PhotoFitter } from './PhotoStage';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 function useLoad(fn) {
@@ -69,6 +69,7 @@ function Orders() {
                   name="Product photo"
                   pid={base}
                   sleeve={x.sleeve}
+                  color={x.color}
                   design={{ ...flatDesign(front), mode: front.method }}
                 />
               ) : (
@@ -244,7 +245,17 @@ function Products() {
             />
             {f.imageUrl && (
               <div>
-                <img className="pimg" src={imgSrc(f.imageUrl)} alt="Front product photo" />{' '}
+                <PhotoFitter
+                  photo={imgSrc(f.imageUrl)}
+                  pid={f.base || 'tee'}
+                  onChange={(u) =>
+                    setF((x) => ({
+                      ...x,
+                      imageUrl:
+                        x.imageUrl.split('#')[0] + (u.includes('#') ? '#' + u.split('#')[1] : ''),
+                    }))
+                  }
+                />
                 <button className="chip" onClick={() => setF({ ...f, imageUrl: '' })}>
                   Remove front photo
                 </button>
@@ -271,7 +282,18 @@ function Products() {
             />
             {f.backImageUrl && (
               <div>
-                <img className="pimg" src={imgSrc(f.backImageUrl)} alt="Back product photo" />{' '}
+                <PhotoFitter
+                  photo={imgSrc(f.backImageUrl)}
+                  pid={f.base || 'tee'}
+                  onChange={(u) =>
+                    setF((x) => ({
+                      ...x,
+                      backImageUrl:
+                        x.backImageUrl.split('#')[0] +
+                        (u.includes('#') ? '#' + u.split('#')[1] : ''),
+                    }))
+                  }
+                />
                 <button className="chip" onClick={() => setF({ ...f, backImageUrl: '' })}>
                   Remove back photo
                 </button>

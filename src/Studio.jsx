@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
 import PhotoStage, { fitPhoto, photoPercent } from './PhotoStage';
-import { COLORS, COLOR_NAMES, fileToDataUrl, removeWhite, zonesFor } from './shapes';
+import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './shapes';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 
@@ -61,7 +61,7 @@ function Inner({ p, user, openLogin }) {
   const nav = useNavigate(),
     pid = p.base,
     hood = pid === 'hoodie';
-  const [color, setColor] = useState(p.color || '#ffffff'),
+  const [color, setColor] = useState(COLORS.includes(p.color) ? p.color : COLORS[0]),
     [sleeve, setSleeve] = useState('short'),
     [view, setView] = useState('front'),
     [main, setMain] = useState('3d');
@@ -113,7 +113,8 @@ function Inner({ p, user, openLogin }) {
       const r = await api.ai(prompt);
       if (!r.imageUrl)
         throw new Error('The generator sent back no picture. Try a different description.');
-      add(imgSrc(r.imageUrl)); // the backend answers with /uploads/..., which lives on the API server
+      // the backend answers with /uploads/... on the API server; the model always paints a background, so cut it away
+      add(await cutBackground(imgSrc(r.imageUrl)));
       setMsg(r.remaining != null ? r.remaining + ' AI picture(s) left on your plan.' : '');
     } catch (e) {
       setMsg(
@@ -133,9 +134,9 @@ function Inner({ p, user, openLogin }) {
       i.crossOrigin = 'anonymous';
       i.onload = () => res(i);
       i.onerror = () => res(null);
-      i.src = imgSrc(url);
+      i.src = imgSrc(url).split('#')[0];
     });
-    return im ? (fits.current[side] = fitPhoto(im, pid, sl)) : null;
+    return im ? (fits.current[side] = fitPhoto(im, pid, sl, url)) : null;
   };
   const submit = async () => {
     if (!user) return openLogin();
@@ -241,6 +242,7 @@ function Inner({ p, user, openLogin }) {
                 design={cur}
                 onMove={(x, y) => move(view, x, y)}
                 onFit={(ft) => (fits.current[view] = ft)}
+                color={color}
               />
               {main === '3d' && (
                 <button className="swap" onClick={() => setMain('photo')}>
@@ -344,8 +346,11 @@ function Inner({ p, user, openLogin }) {
                   </div>
                 )}
                 {cur && (
-                  <button className="textbtn" onClick={async () => add(await removeWhite(cur.src))}>
-                    Remove the white background
+                  <button
+                    className="textbtn"
+                    onClick={async () => add(await cutBackground(cur.src))}
+                  >
+                    Remove the background
                   </button>
                 )}
               </li>

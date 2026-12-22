@@ -4,15 +4,23 @@ import { anatomy, designBox, embroider, filledPath } from './garment';
 /*
  * The product photo preview.
  *
- * The photo is measured once: we find the garment in it (flood fill from the chest), read where its
- * shoulders sit and how wide the body is, and compare that with the same measurements on the
- * garment outline. That gives one scale and one anchor, so a picture placed at garment x/y lands on
- * the same spot of the real shirt, at the same size, as on the 3D shirt.
+ * The photo is measured once. We tell the garment apart from the background (the colour along the
+ * photo's edges) and from skin, hair and trousers (colours far from the shirt's own), then read where
+ * its shoulders and hem sit. The same measurements on the garment outline give one scale and one
+ * anchor, so a picture placed at garment x/y lands on the same spot of the real shirt, at the same
+ * size, as on the 3D shirt. Height from shoulder to hem is the main measure, because arms and hoods
+ * change a shirt's width in a photo but not its length.
  */
 
-const AW = 220; // analysis width in pixels
+const AW = 320; // analysis width in pixels
 
-const dist2 = (p, i, c) => (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2;
+/** Brightness and two colour axes (YCbCr). Folds change brightness, so it counts half as much as colour. */
+const ycc = (r, g, b) => [
+  0.299 * r + 0.587 * g + 0.114 * b,
+  -0.169 * r - 0.331 * g + 0.5 * b,
+  0.5 * r - 0.419 * g - 0.081 * b,
+];
+const cdist = (a, b) => Math.hypot((a[0] - b[0]) * 0.5, a[1] - b[1], a[2] - b[2]);
 
 /** Width of the run of garment cells that contains column cx in row y, or 0. */
 function runAt(m, w, y, cx) {
@@ -27,7 +35,7 @@ const pct = (arr, p) => {
   const s = [...arr].sort((a, b) => a - b);
   return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0;
 };
-/** Shoulder line, body width and centre of a mask. */
+/** Shoulder line, hem, body width and centre of a mask. */
 function measure(m, w, h) {
   let maxCount = 0;
   const counts = [];
@@ -37,26 +45,34 @@ function measure(m, w, h) {
     counts.push(c);
     maxCount = Math.max(maxCount, c);
   }
-  let first = -1,
-    last = -1;
+  if (!maxCount) return null;
+  let top = -1,
+    hem = -1;
+  // shoulders: the first row as wide as most of the garment (a hood or collar above is much narrower)
   for (let y = 0; y < h; y++)
-    if (counts[y] > maxCount * 0.05) (first < 0 && (first = y), (last = y));
-  if (first < 0) return null;
-  // the centre column: average of the mask's middle
+    if (counts[y] >= maxCount * 0.6) {
+      top = y;
+      break;
+    }
+  for (let y = h - 1; y >= 0; y--)
+    if (counts[y] >= maxCount * 0.35) {
+      hem = y;
+      break;
+    }
+  if (top < 0 || hem <= top) return null;
   let sx = 0,
     sn = 0;
-  for (let y = first; y <= last; y++)
+  for (let y = top; y <= hem; y++)
     for (let x = 0; x < w; x++)
       if (m[y * w + x]) {
         sx += x;
         sn++;
       }
-  const cx = Math.round(sx / sn);
-  const span = last - first,
+  const cx0 = Math.round(sx / sn),
     widths = [],
     centres = [];
-  for (let y = Math.round(first + span * 0.35); y <= Math.round(first + span * 0.85); y++) {
-    const [wd, a, b] = runAt(m, w, y, cx);
+  for (let y = Math.round(top + (hem - top) * 0.3); y <= Math.round(top + (hem - top) * 0.8); y++) {
+    const [wd, a, b] = runAt(m, w, y, cx0);
     if (wd) {
       widths.push(wd);
       centres.push((a + b) / 2);
@@ -64,13 +80,7 @@ function measure(m, w, h) {
   }
   const body = pct(widths, 0.2);
   if (!body) return null;
-  let top = first;
-  for (let y = first; y <= last; y++)
-    if (counts[y] >= body * 0.5) {
-      top = y;
-      break;
-    }
-  return { body, top, cx: pct(centres, 0.5), first, last };
+  return { body, top, hem, cx: pct(centres, 0.5), cropped: hem >= h - 2 };
 }
 
 const pathMetricsCache = {};
@@ -91,20 +101,172 @@ function pathMetrics(pid, sleeve) {
     m = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) m[i] = px[i * 4 + 3] > 127 ? 1 : 0;
   const r = measure(m, w, h);
-  return (pathMetricsCache[key] = { body: r.body * 2, top: r.top * 2, cx: 200 });
+  return (pathMetricsCache[key] = { body: r.body * 2, top: r.top * 2, hem: r.hem * 2, cx: 200 });
 }
 
-/** Finds the garment in a product photo. Returns the photo-to-garment mapping and a cut-out mask. */
-export function fitPhoto(img, pid, sleeve) {
-  const W = img.naturalWidth,
-    H = img.naturalHeight,
+/** Solves a small linear system (normal equations) by Gaussian elimination. */
+function solve(A, b) {
+  const n = b.length;
+  for (let i = 0; i < n; i++) {
+    let mx = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[mx][i])) mx = r;
+    [A[i], A[mx]] = [A[mx], A[i]];
+    [b[i], b[mx]] = [b[mx], b[i]];
+    const d = A[i][i] || 1e-9;
+    for (let r = i + 1; r < n; r++) {
+      const f = A[r][i] / d;
+      for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+      b[r] -= f * b[i];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    let v = b[i];
+    for (let c = i + 1; c < n; c++) v -= A[i][c] * x[c];
+    x[i] = v / (A[i][i] || 1e-9);
+  }
+  return x;
+}
+/**
+ * The background as a smooth surface (studio backdrops are brighter in the middle, darker at the
+ * edges). Fitted first to the top, left and right edges, then refitted to every pixel that looks like
+ * background, so the spotlight in the middle is learned too. Returns the background colour at (x, y).
+ */
+function bgModel(px, w, h) {
+  const at = (x, y) => {
+    const i = (y * w + x) * 4;
+    return ycc(px[i], px[i + 1], px[i + 2]);
+  };
+  const basis = (x, y) => {
+    const u = x / w - 0.5,
+      v = y / h - 0.5;
+    return [1, u, v, u * u, v * v, u * v];
+  };
+  let pts = [];
+  const band = Math.max(2, Math.round(Math.min(w, h) * 0.03)),
+    step = Math.max(1, Math.round(w / 160));
+  for (let x = 0; x < w; x += step) for (let y = 0; y < band; y++) pts.push([x, y]);
+  for (let y = 0; y < h * 0.8; y += step)
+    for (let x = 0; x < band; x++) (pts.push([x, y]), pts.push([w - 1 - x, y]));
+  // ignore edge pixels far from the typical edge colour (a person's elbow, a frame, a shadow)
+  const ec = [0, 1, 2].map((k) =>
+    pct(
+      pts.map(([x, y]) => at(x, y)[k]),
+      0.5
+    )
+  );
+  pts = pts.filter(([x, y]) => Math.hypot(...at(x, y).map((v, k) => v - ec[k])) < 30);
+  let coef = null;
+  const fit = (list) => {
+    const A = Array.from({ length: 6 }, () => new Array(6).fill(0)),
+      B = [0, 1, 2].map(() => new Array(6).fill(0));
+    for (const [x, y] of list) {
+      const f = basis(x, y),
+        c = at(x, y);
+      for (let i = 0; i < 6; i++) {
+        for (let j = 0; j < 6; j++) A[i][j] += f[i] * f[j];
+        for (let k = 0; k < 3; k++) B[k][i] += f[i] * c[k];
+      }
+    }
+    return B.map((bk) =>
+      solve(
+        A.map((r) => r.slice()),
+        bk
+      )
+    );
+  };
+  const model = (x, y) => {
+    const f = basis(x, y);
+    return coef.map((c) => c.reduce((s, v, i) => s + v * f[i], 0));
+  };
+  const full = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  coef = fit(pts);
+  for (const thr of [20, 12]) {
+    const keep = [];
+    for (let y = 0; y < h; y += step * 2)
+      for (let x = 0; x < w; x += step * 2)
+        if (full(at(x, y), model(x, y)) < thr) keep.push([x, y]);
+    if (keep.length > 50) coef = fit(keep);
+  }
+  return model;
+}
+/** Distance that weighs brightness fully: a white shirt on a light grey backdrop differs mostly in brightness. */
+const fgdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** Garment pixels of an image: away from the background and close to the garment's colour. */
+function garmentPixels(px, w, h, bgAt, gc, loose) {
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4,
+        c = ycc(px[i], px[i + 1], px[i + 2]);
+      // close to the garment: brightness within a fold's range, colour (hue) almost the same
+      if (
+        fgdist(c, bgAt(x, y)) > (loose ? 9 : 12) &&
+        Math.abs(c[0] - gc[0]) < (loose ? 70 : 58) &&
+        Math.hypot(c[1] - gc[1], c[2] - gc[2]) < (loose ? 26 : 20)
+      )
+        m[y * w + x] = 1;
+    }
+  return m;
+}
+
+/**
+ * A fit marked by hand in the admin portal, stored at the end of the photo's address:
+ * /uploads/abc.jpg#fit=<centre x>,<shoulders y>,<hem y> as fractions of the photo's width and height.
+ */
+export function manualFit(url) {
+  const m = /#fit=([\d.]+),([\d.]+),([\d.]+)/.exec(url || '');
+  return m ? { cx: +m[1], top: +m[2], hem: +m[3] } : null;
+}
+export const withFit = (url, mf) =>
+  url.split('#')[0] +
+  '#fit=' +
+  [mf.cx, mf.top, mf.hem].map((v) => Math.max(0, Math.min(1, v)).toFixed(4)).join(',');
+
+/**
+ * Finds the garment in a product photo. Returns the photo-to-garment mapping, a cut-out mask and the
+ * garment's colour. A fit marked by hand (see manualFit) decides the placement; the automatic mask is then
+ * kept only if it agrees with it.
+ */
+export function fitPhoto(img, pid, sleeve, url) {
+  const auto = detect(img, pid, sleeve),
+    mf = manualFit(url);
+  if (!mf) return auto;
+  // marked by hand against the drawn outline: shoulders = the neckline corners, hem = the outline's bottom
+  const A = anatomy(pid, pid === 'hoodie' ? 'full' : sleeve),
+    pm = { top: A.n.y0, hem: A.hem, cx: 200 },
+    W = auto.W,
+    H = auto.H,
+    s = ((mf.hem - mf.top) * H) / (pm.hem - pm.top),
+    agrees =
+      auto.ok &&
+      Math.abs(auto.s / s - 1) < 0.2 &&
+      Math.abs(auto.cx - mf.cx * W) < W * 0.08 &&
+      Math.abs(auto.top - (auto.pm.top - pm.top) * auto.s - mf.top * H) < H * 0.08;
+  return {
+    ...auto,
+    ok: true,
+    manual: true,
+    pm,
+    s,
+    cx: mf.cx * W,
+    top: mf.top * H,
+    mask: agrees ? auto.mask : null,
+    color: agrees ? auto.color : null,
+  };
+}
+
+function detect(img, pid, sleeve) {
+  const W = img.naturalWidth || img.width,
+    H = img.naturalHeight || img.height,
     k = AW / W,
     w = AW,
     h = Math.max(2, Math.round(H * k));
   const pm = pathMetrics(pid, sleeve);
   const fallback = () => {
     const s = (W * 0.6) / pm.body;
-    return { ok: false, s, cx: W / 2, top: H * 0.1, pm, W, H, mask: null };
+    return { ok: false, s, cx: W / 2, top: H * 0.1, pm, W, H, mask: null, color: null };
   };
   let px;
   try {
@@ -117,73 +279,176 @@ export function fitPhoto(img, pid, sleeve) {
   } catch (_) {
     return fallback(); // the photo is on another server without CORS: no measuring possible
   }
-  const tryFrom = (sx, sy) => {
-    // seed colour: the average of a small patch
-    const c = [0, 0, 0];
-    let n = 0;
-    for (let y = sy - 3; y <= sy + 3; y++)
-      for (let x = sx - 3; x <= sx + 3; x++) {
-        const i = (y * w + x) * 4;
-        c[0] += px[i];
-        c[1] += px[i + 1];
-        c[2] += px[i + 2];
-        n++;
+  const bgAt = bgModel(px, w, h);
+  // the garment's colour: the most common foreground colour in the middle band of the photo
+  // (the garment is the biggest thing there; skin, hair and trousers are smaller)
+  const bins = new Map();
+  for (let y = Math.round(h * 0.15); y < h * 0.9; y++)
+    for (let x = Math.round(w * 0.3); x < w * 0.7; x++) {
+      const i = (y * w + x) * 4,
+        c = ycc(px[i], px[i + 1], px[i + 2]);
+      if (fgdist(c, bgAt(x, y)) < 14) continue;
+      const key = Math.round(c[0] / 48) + ',' + Math.round(c[1] / 10) + ',' + Math.round(c[2] / 10);
+      const b = bins.get(key) || { n: 0, r: [], g: [], b: [] };
+      b.n++;
+      b.r.push(px[i]);
+      b.g.push(px[i + 1]);
+      b.b.push(px[i + 2]);
+      bins.set(key, b);
+    }
+  let top1 = null;
+  for (const b of bins.values()) if (!top1 || b.n > top1.n) top1 = b;
+  if (!top1) return fallback();
+  const rgb = [pct(top1.r, 0.5), pct(top1.g, 0.5), pct(top1.b, 0.5)],
+    gc = ycc(...rgb);
+  const raw = garmentPixels(px, w, h, bgAt, gc, false);
+  // keep the biggest piece in the middle band, then fill its holes (logos, buttons, deep shadows)
+  const lab = new Int32Array(w * h),
+    m = new Uint8Array(w * h);
+  let best = 0,
+    bestN = 0,
+    id = 0;
+  for (let y = Math.round(h * 0.15); y < h * 0.9; y += 2)
+    for (let x = Math.round(w * 0.3); x < w * 0.7; x += 2) {
+      const s0 = y * w + x;
+      if (!raw[s0] || lab[s0]) continue;
+      id++;
+      let n = 0;
+      const st = [s0];
+      lab[s0] = id;
+      while (st.length) {
+        const p = st.pop(),
+          px_ = p % w;
+        if (px_ > w * 0.4 && px_ < w * 0.6) n++; // the garment fills the middle of the photo; a shadow on the wall doesn't
+        for (const q of [px_ > 0 ? p - 1 : -1, px_ < w - 1 ? p + 1 : -1, p - w, p + w])
+          if (q >= 0 && q < w * h && raw[q] && !lab[q]) {
+            lab[q] = id;
+            st.push(q);
+          }
       }
-    c[0] /= n;
-    c[1] /= n;
-    c[2] /= n;
-    const m = new Uint8Array(w * h),
-      st = [sy * w + sx];
-    m[sy * w + sx] = 1;
-    let area = 1;
-    while (st.length) {
-      const p = st.pop(),
-        x = p % w,
-        y = (p / w) | 0;
-      for (const q of [x > 0 && p - 1, x < w - 1 && p + 1, y > 0 && p - w, y < h - 1 && p + w]) {
-        if (q === false || m[q]) continue;
-        // follows gentle changes (folds, shadows) but stops at skin, background and hard edges
-        if (
-          dist2(px, q * 4, [px[p * 4], px[p * 4 + 1], px[p * 4 + 2]]) < 26 * 26 &&
-          dist2(px, q * 4, c) < 95 * 95
-        ) {
-          m[q] = 1;
-          area++;
-          st.push(q);
-        }
+      if (n > bestN) {
+        bestN = n;
+        best = id;
       }
     }
-    return { m, area };
-  };
-  let best = null;
-  for (const fy of [0.5, 0.42, 0.6, 0.35]) {
-    const r = tryFrom(Math.round(w / 2), Math.round(h * fy)),
-      share = r.area / (w * h);
-    if (share > 0.08 && share < 0.8 && (!best || r.area > best.area)) best = r;
-  }
   if (!best) return fallback();
-  // close little holes (logos, shadows) so the mask is solid
-  const m = best.m,
-    m2 = m.slice();
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (!m[i] && m[i - 1] + m[i + 1] + m[i - w] + m[i + w] >= 3) m2[i] = 1;
+  let area = 0;
+  for (let i = 0; i < w * h; i++)
+    if (lab[i] === best) {
+      m[i] = 1;
+      area++;
     }
-  const r = measure(m2, w, h);
-  if (!r || r.body < w * 0.15) return fallback();
-  const s = r.body / k / pm.body; // photo pixels per garment unit
+  if (area < w * h * 0.06) return fallback();
+  const outside = new Uint8Array(w * h),
+    st2 = [];
+  for (let x = 0; x < w; x++) st2.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) st2.push(y * w, y * w + w - 1);
+  while (st2.length) {
+    const p = st2.pop();
+    if (p < 0 || p >= w * h || outside[p] || m[p]) continue;
+    outside[p] = 1;
+    const x = p % w;
+    if (x > 0) st2.push(p - 1);
+    if (x < w - 1) st2.push(p + 1);
+    st2.push(p - w, p + w);
+  }
+  for (let i = 0; i < w * h; i++) if (!outside[i]) m[i] = 1;
+  const r = measure(m, w, h);
+  if (!r || r.body < w * 0.12) return fallback();
+  // scale: shoulder-to-hem unless the hem is cut off; never more than the width says (arms can only add width)
+  const sW = r.body / k / pm.body,
+    sH = (r.hem - r.top) / k / (pm.hem - pm.top),
+    s = r.cropped ? sW : Math.min(sH, sW * 1.15);
   const mask = document.createElement('canvas');
   mask.width = w;
   mask.height = h;
   const mg = mask.getContext('2d'),
     md = mg.createImageData(w, h);
-  for (let i = 0; i < w * h; i++) {
-    md.data[i * 4 + 3] = m2[i] ? 255 : 0;
-  }
+  for (let i = 0; i < w * h; i++) md.data[i * 4 + 3] = m[i] ? 255 : 0;
   mg.putImageData(md, 0, 0);
-  return { ok: true, s, cx: r.cx / k, top: r.top / k, pm, W, H, mask };
+  return { ok: true, s, cx: r.cx / k, top: r.top / k, pm, W, H, mask, color: rgb, gc, bgAt: null };
 }
+
+/* ---------- recolouring the photo ---------- */
+
+const toLin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const toSrgb = (v) =>
+  Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.max(0, v) ** (1 / 2.4) - 0.055));
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/**
+ * The product photo with the garment dyed another colour. Folds, seams and shadows come from the photo's
+ * own light, measured against the garment's average brightness, so the new colour looks like real fabric.
+ */
+export function recolorPhoto(img, f, hex) {
+  if (!f || !f.ok || !f.color) return null;
+  const target = hexRgb(hex),
+    src = f.color;
+  if (Math.hypot(target[0] - src[0], target[1] - src[1], target[2] - src[2]) < 40) return null; // already that colour
+  const W = f.W,
+    H = f.H,
+    c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H),
+    p = id.data;
+  // a sharp mask at full size: the coarse mask, grown a little, then each pixel tested on its own colour
+  const mc = document.createElement('canvas');
+  mc.width = W;
+  mc.height = H;
+  const mg = mc.getContext('2d', { willReadFrequently: true });
+  mg.filter = 'blur(' + Math.max(1, W / 320) * 2 + 'px)';
+  mg.drawImage(f.mask, 0, 0, W, H);
+  const coarse = mg.getImageData(0, 0, W, H).data;
+  const bgAt = bgModel(p, W, H),
+    alpha = new Float32Array(W * H);
+  let ySum = 0,
+    yN = 0;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const k = y * W + x;
+      if (coarse[k * 4 + 3] < 20) continue;
+      const i = k * 4,
+        cc = ycc(p[i], p[i + 1], p[i + 2]);
+      const bd = fgdist(cc, bgAt(x, y));
+      // soft at the edges: fades out as the pixel looks more like background or less like the garment
+      const hue = Math.hypot(cc[1] - f.gc[1], cc[2] - f.gc[2]),
+        dy = Math.abs(cc[0] - f.gc[0]);
+      const a =
+        Math.min(1, Math.max(0, (26 - hue) / 8)) *
+        Math.min(1, Math.max(0, (70 - dy) / 14)) *
+        Math.min(1, Math.max(0, (bd - 6) / 10)) *
+        (coarse[i + 3] / 255);
+      alpha[k] = a;
+      if (a > 0.95) {
+        ySum += 0.2126 * toLin(p[i]) + 0.7152 * toLin(p[i + 1]) + 0.0722 * toLin(p[i + 2]);
+        yN++;
+      }
+    }
+  if (!yN) return null;
+  const yRef = ySum / yN,
+    tl = target.map(toLin),
+    srcL = 0.2126 * toLin(src[0]) + 0.7152 * toLin(src[1]) + 0.0722 * toLin(src[2]),
+    tgtL = 0.2126 * tl[0] + 0.7152 * tl[1] + 0.0722 * tl[2];
+  // light fabric shows folds gently, dark fabric shows them as stronger highlights
+  const gain = tgtL < srcL ? 1.25 : 0.8;
+  for (let k = 0; k < W * H; k++) {
+    const a = alpha[k];
+    if (!a) continue;
+    const i = k * 4,
+      yv = 0.2126 * toLin(p[i]) + 0.7152 * toLin(p[i + 1]) + 0.0722 * toLin(p[i + 2]),
+      sh = Math.max(0.2, Math.min(2.2, Math.pow(yv / yRef, gain)));
+    for (let ch = 0; ch < 3; ch++)
+      p[i + ch] = Math.round(p[i + ch] * (1 - a) + toSrgb(Math.min(1, tl[ch] * sh)) * a);
+  }
+  g.putImageData(id, 0, 0);
+  c.naturalWidth = W;
+  c.naturalHeight = H;
+  return c;
+}
+
 /** Garment units → photo pixels, and back. */
 export const toPhoto = (f, x, y) => ({
   X: f.cx + (x - f.pm.cx) * f.s,
@@ -306,6 +571,7 @@ export default function PhotoStage({
   sleeve = 'short',
   onMove,
   onFit,
+  color,
   className = '',
 }) {
   const cv = useRef(null),
@@ -339,10 +605,10 @@ export default function PhotoStage({
   }, [photo]);
   useEffect(() => {
     if (!img) return;
-    const f = fitPhoto(img, pid, sl);
+    const f = fitPhoto(img, pid, sl, photo);
     setFit(f);
     if (onFit) onFit(f);
-  }, [img, pid, sl]);
+  }, [img, pid, sl, photo]);
   useEffect(() => {
     if (!src) {
       setDimg(null);
@@ -353,11 +619,18 @@ export default function PhotoStage({
     im.onload = () => setDimg(im);
     im.src = src;
   }, [src]);
+  // the photo dyed in the chosen colour, made once per colour
+  const shown = (() => {
+    if (!img || !fit || !color) return img;
+    const cache = fit.dyed || (fit.dyed = {}); // a new photo brings a new fit, and so a fresh cache
+    if (!(color in cache)) cache[color] = recolorPhoto(img, fit, color);
+    return cache[color] || img;
+  })();
   useEffect(() => {
-    if (img && fit && cv.current)
-      box.current = paintPhoto(cv.current, img, dimg, design && design.src ? design : null, fit);
+    if (shown && fit && cv.current)
+      box.current = paintPhoto(cv.current, shown, dimg, design && design.src ? design : null, fit);
   }, [
-    img,
+    shown,
     fit,
     dimg,
     design && design.x,
@@ -423,6 +696,117 @@ export default function PhotoStage({
         onPointerCancel={up}
         style={{ touchAction: onMove ? 'none' : 'auto' }}
       />
+    </div>
+  );
+}
+
+/**
+ * Admin tool: line the shirt outline up with a product photo by dragging the shoulder line, the hem line
+ * and the centre line. The result is saved in the photo's address (see withFit).
+ */
+export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
+  const cv = useRef(null),
+    drag = useRef(null);
+  const [img, setImg] = useState(null),
+    [mf, setMf] = useState(null);
+  const sl = pid === 'hoodie' ? 'full' : sleeve;
+  useEffect(() => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      setImg(im);
+      const given = manualFit(photo);
+      if (given) return setMf(given);
+      const f = fitPhoto(im, pid, sl); // start from the automatic guess
+      setMf({ cx: f.cx / f.W, top: f.top / f.H, hem: (f.top + (f.pm.hem - f.pm.top) * f.s) / f.H });
+    };
+    im.src = photo.split('#')[0];
+  }, [photo.split('#')[0], pid, sl]);
+  useEffect(() => {
+    if (!img || !mf || !cv.current) return;
+    const W = 360,
+      H = Math.round((W * img.naturalHeight) / img.naturalWidth),
+      c = cv.current;
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, W, H);
+    const A = anatomy(pid, sl),
+      pm = { top: A.n.y0, hem: A.hem },
+      s = ((mf.hem - mf.top) * H) / (pm.hem - pm.top);
+    // the 3D shirt's outline, laid over the photo with this fit
+    g.save();
+    g.translate(mf.cx * W, mf.top * H);
+    g.scale(s, s);
+    g.translate(-200, -pm.top);
+    g.fillStyle = 'rgba(243, 214, 75, 0.25)';
+    g.strokeStyle = '#d9b52a';
+    g.lineWidth = 2 / s;
+    const path = new Path2D(filledPath(A.d));
+    g.fill(path);
+    g.stroke(path);
+    g.restore();
+    const line = (x0, y0, x1, y1, col, label) => {
+      g.strokeStyle = col;
+      g.lineWidth = 2;
+      g.setLineDash([6, 4]);
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = col;
+      g.font = '600 12px system-ui';
+      g.fillText(label, Math.min(x0, x1) + 6, Math.min(y0, y1) + 14);
+    };
+    line(0, mf.top * H, W, mf.top * H, '#1d2357', 'Shoulders');
+    line(0, mf.hem * H, W, mf.hem * H, '#b3261e', 'Hem');
+    line(mf.cx * W, 0, mf.cx * W, H, '#1f7a47', 'Centre');
+  }, [img, mf, pid, sl]);
+  const pos = (e) => {
+    const r = cv.current.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  };
+  const down = (e) => {
+    if (!mf) return;
+    const p = pos(e),
+      d = [
+        ['top', Math.abs(p.y - mf.top)],
+        ['hem', Math.abs(p.y - mf.hem)],
+        ['cx', Math.abs(p.x - mf.cx) * 0.8],
+      ].sort((a, b) => a[1] - b[1])[0];
+    if (d[1] > 0.06) return;
+    drag.current = d[0];
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e) => {
+    if (!drag.current) return;
+    const p = pos(e),
+      k = drag.current,
+      v = k === 'cx' ? p.x : p.y;
+    setMf((m) => ({ ...m, [k]: Math.max(0, Math.min(1, v)) }));
+  };
+  const up = () => {
+    if (drag.current && mf) onChange(withFit(photo, mf));
+    drag.current = null;
+  };
+  if (!img) return null;
+  return (
+    <div className="fitter">
+      <canvas
+        ref={cv}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        style={{ touchAction: 'none', cursor: 'ns-resize' }}
+        aria-label="Drag the shoulder, hem and centre lines until the yellow outline sits on the shirt"
+      />
+      <p className="cap">
+        Drag the lines until the yellow outline sits on the shirt: shoulders on the shoulder seam,
+        hem on the bottom edge. Pictures will land on the photo exactly where they sit on the 3D
+        shirt.
+      </p>
     </div>
   );
 }

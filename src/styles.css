@@ -1376,6 +1376,16 @@ td {
   object-fit: cover;
   border-radius: 6px;
 }
+.fitter {
+  max-width: 360px;
+  margin: 10px 0;
+}
+.fitter canvas {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
 .pimg {
   max-width: 120px;
   border-radius: 8px;

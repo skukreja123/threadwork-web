@@ -32,11 +32,11 @@ export function anatomy(pid, sleeve) {
   const d = pathFor(pid, sleeve),
     P = pointsOf(d),
     n = neckOf(d);
-  // the cuff is the outer edge of the left sleeve: the pair of points furthest to the left
+  // the cuff is the low, outer end of the left sleeve: the pair of points furthest left and furthest down
   let ci = 1,
     best = 1e9;
   for (let i = 1; i < P.length / 2; i++) {
-    const a = (P[i].x + P[i + 1].x) / 2;
+    const a = (P[i].x + P[i + 1].x) / 2 - 0.3 * ((P[i].y + P[i + 1].y) / 2);
     if (a < best) {
       best = a;
       ci = i;
@@ -46,7 +46,8 @@ export function anatomy(pid, sleeve) {
     cuff = [P[ci], P[ci + 1]],
     armpit = P[ci + 2],
     hem = Math.max(...P.map((p) => p.y)),
-    torso = [P[ci + 2].x, 400 - P[ci + 2].x];
+    side = Math.max(P[ci + 2].x, P[ci + 3].x), // where the body's side runs down (past a gap when arms hang down)
+    torso = [side, 400 - side];
   return { d, P, n, shoulder, cuff, armpit, hem, torso, top: n.y0, long: cuff[1].y > 250 };
 }
 
@@ -183,7 +184,29 @@ export function heightField(d) {
       dist[k] = hd[q] / SS;
     }
   const R = 26; // cells: the torso never gets deeper than this radius
-  let m = maxFilter(dist, w, h, R);
+  // each point's own width: the biggest circle that fits inside the shape and covers the point. Circles are
+  // centred on the ridge of the distance map, so an arm hanging beside the body takes the arm's width, not the
+  // body's, even though the body is close by.
+  let m = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) m[i] = dist[i];
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const k = y * w + x,
+        r = dist[k];
+      if (r < 1.5) continue;
+      if (dist[k - 1] > r || dist[k + 1] > r || dist[k - w] > r || dist[k + w] > r) continue; // not on the ridge
+      const rr = Math.min(r, R),
+        ri = Math.ceil(r);
+      for (let dy = -ri; dy <= ri; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        const span = Math.floor(Math.sqrt(r * r - dy * dy));
+        for (let dx = -span; dx <= span; dx++) {
+          const q = yy * w + x + dx;
+          if (x + dx >= 0 && x + dx < w && mask[q] && m[q] < rr) m[q] = rr;
+        }
+      }
+    }
   for (let i = 0; i < m.length; i++) m[i] = Math.min(R, Math.max(1, m[i]));
   m = boxBlur(m, w, h, 5);
   const z = new Float32Array(w * h);

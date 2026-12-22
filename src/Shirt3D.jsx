@@ -87,6 +87,7 @@ function buildGeometry(z, f, d) {
     W = NX + 1,
     H = NY + 1;
   for (let k = 0; k < p.count; k++) p.setZ(k, z[k]);
+  const rim = [];
   const ctx = document.createElement('canvas').getContext('2d'),
     P = new Path2D(filledPath(d)),
     inside = (x, y) => ctx.isPointInPath(P, x, y);
@@ -108,25 +109,49 @@ function buildGeometry(z, f, d) {
           }
         }
       if (!n) continue;
-      const L = Math.hypot(dx, dy) || 1,
-        ox = i * CELL,
-        oy = j * CELL,
-        ux = dx / L,
-        uy = dy / L;
-      let lo = 0,
-        hi = CELL * 1.5;
-      if (!inside(ox + ux * hi, oy + uy * hi)) continue;
-      for (let it = 0; it < 14; it++) {
-        const m = (lo + hi) / 2;
-        if (inside(ox + ux * m, oy + uy * m)) hi = m;
-        else lo = m;
+      const ox = i * CELL,
+        oy = j * CELL;
+      // move the vertex onto the nearest point of the outline. Try the direction of its inside neighbours first,
+      // then a ring of directions: a vertex left off the outline makes a sawtooth along the edge.
+      const L0 = Math.hypot(dx, dy),
+        dirs = L0 ? [[dx / L0, dy / L0]] : [];
+      for (let t = 0; t < 16; t++) dirs.push([Math.cos((t * Math.PI) / 8), Math.sin((t * Math.PI) / 8)]);
+      let best = null;
+      for (const [ux, uy] of dirs) {
+        let lo = 0,
+          hi = CELL * 1.5;
+        if (!inside(ox + ux * hi, oy + uy * hi)) continue;
+        for (let it = 0; it < 14; it++) {
+          const m = (lo + hi) / 2;
+          if (inside(ox + ux * m, oy + uy * m)) hi = m;
+          else lo = m;
+        }
+        if (!best || hi < best[0]) best = [hi, ux, uy];
       }
-      const bx = ox + ux * hi,
-        by = oy + uy * hi;
+      if (!best) continue;
+      const bx = ox + best[1] * best[0],
+        by = oy + best[2] * best[0];
       p.setXYZ(k, wx(bx), wy(by), 0);
       uv.setXY(k, bx / 400, 1 - by / 440);
+      rim.push([k, -best[1], best[2]]); // outward, in world axes (y points up)
     }
   g.computeVertexNormals();
+  // on the rim the cloth turns over from front to back, so its normal lies flat and points straight out.
+  // Left to the triangles, the steep last row gives every other vertex a different normal: a sawtooth.
+  const nr = g.attributes.normal;
+  for (const [k, x, y] of rim) nr.setXYZ(k, x, y, 0);
+  // the row just inside leans halfway towards it
+  for (const [k, x, y] of rim) {
+    const i = k % W,
+      j = (k / W) | 0;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const q = (j + b) * W + i + a;
+      if (i + a < 0 || i + a >= W || j + b < 0 || j + b >= H || !f.mask[q]) continue;
+      const v = new THREE.Vector3(nr.getX(q), nr.getY(q), nr.getZ(q));
+      v.normalize().add(new THREE.Vector3(x, y, 0).multiplyScalar(0.35)).normalize();
+      nr.setXYZ(q, v.x, v.y, v.z);
+    }
+  }
   return g;
 }
 /** Rolled rib, hood band or collar stand following the neckline over the shoulders. */
@@ -292,7 +317,14 @@ export default function Shirt3D({
       ag.fillRect(0, 0, TW, TH);
       ag.setTransform(TEX, 0, 0, TEX, 0, 0);
       ag.fillStyle = '#fff';
-      ag.fill(new Path2D(side === 'back' ? backPath(d) : d));
+      const ap = new Path2D(side === 'back' ? backPath(d) : d);
+      ag.fill(ap);
+      // a hair wider than the mesh: the edge vertices sit exactly on the outline, so a cut that is exactly on it
+      // nicks holes into the rim wherever the texture's pixels fall short
+      ag.strokeStyle = '#fff';
+      ag.lineWidth = 3;
+      ag.lineJoin = 'round';
+      ag.stroke(ap);
       const sg = shadeC.getContext('2d');
       sg.fillStyle = '#fff';
       sg.fillRect(0, 0, TW, TH);

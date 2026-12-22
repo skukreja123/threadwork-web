@@ -26,10 +26,24 @@ const cdist = (a, b) => Math.hypot((a[0] - b[0]) * 0.5, a[1] - b[1], a[2] - b[2]
 /** Width of the run of garment cells that contains column cx in row y, or 0. */
 function runAt(m, w, y, cx) {
   if (!m[y * w + cx]) return [0, cx, cx];
+  // arms hang next to the body, sometimes touching it and sometimes with a sliver of background between:
+  // small gaps are bridged so the width is always measured across body and arms together
+  const gap = Math.max(2, Math.round(w * 0.045)),
+    on = (x) => x >= 0 && x < w && m[y * w + x];
   let a = cx,
     b = cx;
-  while (a > 0 && m[y * w + a - 1]) a--;
-  while (b < w - 1 && m[y * w + b + 1]) b++;
+  for (;;) {
+    let x = a - 1;
+    while (x >= a - gap && !on(x)) x--;
+    if (x < a - gap || x < 0) break;
+    a = x;
+  }
+  for (;;) {
+    let x = b + 1;
+    while (x <= b + gap && !on(x)) x++;
+    if (x > b + gap || x >= w) break;
+    b = x;
+  }
   return [b - a + 1, a, b];
 }
 const pct = (arr, p) => {

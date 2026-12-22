@@ -18,10 +18,9 @@ import {
 } from './garment';
 import { shade } from './shapes';
 
-const TEX = 4, // texture pixels per garment unit
-  TW = 400 * TEX,
-  TH = 440 * TEX,
-  U = 0.01; // world units per garment unit
+const U = 0.01; // world units per garment unit
+// texture pixels per garment unit: 3 in the studio (sharp at full screen), 2 for the small animated hero
+const texFor = (animate) => (animate ? 2 : 3);
 const wx = (x) => (x - 200) * U,
   wy = (y) => (220 - y) * U;
 
@@ -65,7 +64,7 @@ function ribTexture() {
   ribTex.wrapS = ribTex.wrapT = THREE.RepeatWrapping;
   return ribTex;
 }
-const canvas = (w = TW, h = TH) => {
+const canvas = (w, h) => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -176,6 +175,20 @@ function collarFlap(f, pts, lift) {
   return g;
 }
 
+/* building the body shape takes a moment, so each garment is built once and reused */
+const shapes = new Map();
+function shapeFor(d) {
+  if (!shapes.has(d)) {
+    const fld = heightField(d);
+    shapes.set(d, {
+      fld,
+      geoF: buildGeometry(folds(fld, 0.7), fld, d),
+      geoB: buildGeometry(folds(fld, 2.9), fld, d),
+    });
+  }
+  return shapes.get(d);
+}
+
 export default function Shirt3D({
   pid,
   color,
@@ -211,16 +224,19 @@ export default function Shirt3D({
 
   useEffect(() => {
     const el = host.current;
+    const TEX = texFor(animate),
+      TW = 400 * TEX,
+      TH = 440 * TEX;
     let raf;
     const ren = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+    ren.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     const w0 = el.clientWidth || 520;
     ren.setSize(w0, w0 * aspect, false);
     ren.outputColorSpace = THREE.SRGBColorSpace;
     ren.toneMapping = THREE.ACESFilmicToneMapping;
     ren.toneMappingExposure = 1.05;
     ren.shadowMap.enabled = true;
-    ren.shadowMap.type = THREE.PCFSoftShadowMap;
+    ren.shadowMap.type = THREE.PCFShadowMap;
     const cv = ren.domElement;
     cv.style.cssText = 'width:100%;height:auto;display:block;touch-action:none;cursor:grab';
     el.appendChild(cv);
@@ -234,7 +250,7 @@ export default function Shirt3D({
     const key = new THREE.DirectionalLight(0xffffff, 2.1);
     key.position.set(4, 6, 7);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, {
       left: -3.2,
       right: 3.2,
@@ -256,20 +272,21 @@ export default function Shirt3D({
 
     const A = anatomy(pid, sleeveKey),
       d = A.d,
-      fld = heightField(d),
-      geoF = buildGeometry(folds(fld, 0.7), fld, d),
-      geoB = buildGeometry(folds(fld, 2.9), fld, d);
+      shape = shapeFor(d),
+      fld = shape.fld,
+      geoF = shape.geoF.clone(),
+      geoB = shape.geoB.clone();
     const filled = new Path2D(filledPath(d)),
       backQy = Math.round(A.n.y0 + (A.n.qy - A.n.y0) * 0.32);
     const inner = { value: new THREE.Color() };
 
     /* One side of the garment: colour canvas, relief canvas, cut-out mask and the static detail layers. */
     const mkSide = (side) => {
-      const c = canvas(),
-        b = canvas(),
-        al = canvas(),
-        shadeC = canvas(),
-        bumpC = canvas();
+      const c = canvas(TW, TH),
+        b = canvas(TW, TH),
+        al = canvas(TW, TH),
+        shadeC = canvas(TW, TH),
+        bumpC = canvas(TW, TH);
       const ag = al.getContext('2d');
       ag.fillStyle = '#000';
       ag.fillRect(0, 0, TW, TH);
@@ -450,6 +467,7 @@ export default function Shirt3D({
       liftT: { front: 0, back: 0 },
       facing: D.current.view,
       dragSide: null,
+      needsDraw: true,
     };
 
     /* paints one side: colour, picture, construction shading, then the relief */
@@ -513,9 +531,19 @@ export default function Shirt3D({
       x.restore();
       o.t.needsUpdate = o.bt.needsUpdate = true;
     };
+    // painting is the expensive part: mark sides dirty and paint each at most once per frame
+    const dirty = new Set();
     const repaint = (only) => {
-      if (!S.current.imgs) return;
-      [F, B].forEach((o) => (!only || only === o.side) && paint(o));
+      if (only) dirty.add(only);
+      else {
+        dirty.add('front');
+        dirty.add('back');
+      }
+    };
+    const flush = () => {
+      if (!dirty.size || !S.current.imgs) return;
+      [F, B].forEach((o) => dirty.has(o.side) && paint(o));
+      dirty.clear();
     };
     const recolor = (hex) => {
       trimM.color.set(hex);
@@ -614,13 +642,12 @@ export default function Shirt3D({
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
       if (w) ren.setSize(w, w * aspect, false);
+      st.needsDraw = true;
     });
     ro.observe(el);
 
-    const t0 = performance.now();
     const tick = () => {
-      const t = performance.now() - t0,
-        q = D.current;
+      const q = D.current;
       if (!st.mode) {
         st.vel *= 0.9;
         st.target += st.vel;
@@ -630,22 +657,16 @@ export default function Shirt3D({
           st.target += (Math.round(st.target / half) * half - st.target) * 0.08;
         }
       }
+      const moving = Math.abs(st.target - st.rot) > 0.0005 || Math.abs(st.vel) > 0.0005;
       st.rot += (st.target - st.rot) * 0.12;
       group.rotation.y = st.rot;
-      group.rotation.x = Math.sin(t / 2100) * 0.025;
-      group.position.y = Math.sin(t / 1600) * 0.035;
-      floorShadow.scale.setScalar(1 - group.position.y * 0.6);
       const facing = Math.cos(st.rot) >= 0 ? 'front' : 'back';
       if (facing !== st.facing) {
         st.facing = facing;
         if (q.onFacing && st.user) q.onFacing(facing);
       }
       ['front', 'back'].forEach((side) => {
-        const df = st.liftT[side] - st.lift[side];
-        if (Math.abs(df) > 0.01) {
-          st.lift[side] += df * 0.25;
-          repaint(side);
-        } else if (st.lift[side] !== st.liftT[side]) {
+        if (st.lift[side] !== st.liftT[side]) {
           st.lift[side] = st.liftT[side];
           repaint(side);
         }
@@ -666,7 +687,13 @@ export default function Shirt3D({
         });
         if (moved) repaint('front');
       }
-      ren.render(scene, cam);
+      // draw only when something changed: a still shirt costs nothing, so the rest of the page stays fast
+      const painted = dirty.size > 0;
+      flush();
+      if (moving || painted || st.needsDraw || st.mode) {
+        ren.render(scene, cam);
+        st.needsDraw = false;
+      }
       raf = requestAnimationFrame(tick);
     };
     tick();
@@ -702,13 +729,18 @@ export default function Shirt3D({
   useEffect(() => {
     const s = S.current;
     if (!s.repaint) return;
+    const full = s.color !== color || s.imgs !== imgs || !s.keys;
     s.color = color;
     s.imgs = imgs;
-    s.recolor(color);
+    if (full) s.recolor(color);
+    const keys = {};
     ['front', 'back'].forEach((k) => {
       if (!designs[k] || !animate) delete s.st.disp[k];
+      const d = designs[k];
+      keys[k] = d ? [d.x, d.y, d.size, d.mode, d.src && d.src.length].join('|') : '';
+      if (full || keys[k] !== s.keys[k]) s.repaint(k);
     });
-    s.repaint();
+    s.keys = keys;
   }, [
     pid,
     sleeveKey,

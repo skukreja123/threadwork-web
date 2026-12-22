@@ -322,7 +322,18 @@ export default function PhotoStage({
     setImg(null);
     const im = new Image();
     im.crossOrigin = 'anonymous';
-    im.onload = () => setImg(im);
+    // phone photos can be 4000 px wide: preview at most 1400 px, which is sharper than any screen shows it
+    im.onload = () => {
+      const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+      if (k === 1) return setImg(im);
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k);
+      c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.naturalWidth = c.width;
+      c.naturalHeight = c.height;
+      setImg(c);
+    };
     im.onerror = () => setBroken(true);
     im.src = photo;
   }, [photo]);

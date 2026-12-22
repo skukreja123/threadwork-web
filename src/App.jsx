@@ -20,10 +20,7 @@ function Header() {
     <header className="nav">
       <div className="wrap navin">
         {!authPage && (
-          <Link to="/" className="logo">
-            <span className="logo-mark" aria-hidden="true">
-              TW
-            </span>
+          <Link to="/" className="logo" aria-label="Threadwork home">
             thread<i>work</i>
           </Link>
         )}
@@ -39,12 +36,13 @@ function Header() {
           </Link>
           {staff && (
             <Link to="/admin" className="lnk">
-              Orders & admin
+              Admin portal
             </Link>
           )}
+          {user && <span className="who">{user.name}</span>}
           {user ? (
             <button className="btn ghost sm" onClick={logout}>
-              Log out ({user.name})
+              Log out
             </button>
           ) : (
             <>

@@ -1,17 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
-import PhotoStage from './PhotoStage';
-import {
-  COLORS,
-  fileToDataUrl,
-  mapToPhotoPoint,
-  photoAreaFor,
-  removeWhite,
-  zonesFor,
-} from './shapes';
+import PhotoStage, { fitPhoto, photoPercent } from './PhotoStage';
+import { COLORS, COLOR_NAMES, fileToDataUrl, removeWhite, zonesFor } from './shapes';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
+
+const CM_PER_UNIT = 0.27; // a size M body is about 190 garment units, or 52 cm, across
 
 export default function Studio() {
   const { id } = useParams(),
@@ -24,7 +19,9 @@ export default function Studio() {
       .then((l) => setP(l.find((x) => x.id === id) || false))
       .catch((e) =>
         setErr(
-          e.message === 'Failed to fetch' ? 'Cannot reach the backend. Is it running?' : e.message
+          e.message === 'Failed to fetch'
+            ? 'The shop server isn’t answering. Start the backend and reload this page.'
+            : e.message
         )
       );
   }, [id]);
@@ -32,115 +29,136 @@ export default function Studio() {
     return (
       <div className="wrap pad">
         <p className="err">{err}</p>
-        <Link to="/">Back home</Link>
+        <Link to="/">Back to the shop</Link>
       </div>
     );
-  if (p === null) return <div className="wrap pad">Loading…</div>;
+  if (p === null)
+    return (
+      <div className="wrap pad">
+        <p className="mu">Laying out the fabric…</p>
+      </div>
+    );
   if (!p)
     return (
       <div className="wrap pad">
-        Product not found. <Link to="/">Back home</Link>
+        <p>This piece isn’t in the shop any more.</p>
+        <Link to="/">See the collection</Link>
       </div>
     );
   return <Inner key={p.id} p={p} user={user} openLogin={openLogin} />;
 }
+
+const sizeFor = (k) =>
+  k.includes('sleeve')
+    ? 44
+    : k.includes('collar')
+      ? 40
+      : /shoulder|chest/i.test(k) && k !== 'Center chest'
+        ? 56
+        : 90;
+
 function Inner({ p, user, openLogin }) {
   const nav = useNavigate(),
     pid = p.base,
-    sl0 = pid === 'hoodie';
-  const [photo, setPhoto] = useState(false),
-    [color, setColor] = useState(p.color || '#ffffff'),
+    hood = pid === 'hoodie';
+  const [color, setColor] = useState(p.color || '#ffffff'),
     [sleeve, setSleeve] = useState('short'),
-    [view, setView] = useState('front');
+    [view, setView] = useState('front'),
+    [main, setMain] = useState('3d');
   const [designs, setDesigns] = useState({ front: null, back: null }),
     [gallery, setGallery] = useState([]),
     [prompt, setPrompt] = useState(''),
-    [msg, setMsg] = useState('');
+    [msg, setMsg] = useState(''),
+    [busy, setBusy] = useState(false);
   const [step, setStep] = useState('design'),
     [f, setF] = useState({ name: '', phone: '', address: '', size: 'M', qty: 1, note: '' }),
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
-  const sl = sl0 ? 'full' : sleeve,
+  const fits = useRef({});
+  const sl = hood ? 'full' : sleeve,
     zones = zonesFor(pid, sl, view),
     cur = designs[view],
-    imageForSide = view === 'back' ? p.backImageUrl : p.imageUrl,
-    imageFor = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl);
+    photoOf = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl),
+    photo = photoOf(view);
+  useEffect(() => {
+    if (!photo && main === 'photo') setMain('3d');
+  }, [photo, main]);
+
   const put = (patch) => setDesigns((d) => ({ ...d, [view]: { ...d[view], ...patch } }));
   const add = (src) => {
     setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 6));
+    const z = zones.find((x) => x.k === 'Center chest' || x.k === 'Upper back') || zones[0];
     setDesigns((d) =>
       d[view]
         ? { ...d, [view]: { ...d[view], src } }
-        : {
-            ...d,
-            [view]: {
-              src,
-              x: zones[0].x,
-              y: zones[0].y,
-              size: 0.225,
-              rotation: 0,
-              mode: 'print',
-              zone: zones[0].k,
-            },
-          }
+        : { ...d, [view]: { src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k } }
     );
   };
-  const snap = (z) =>
-    put({
-      x: z.x,
-      y: z.y,
-      zone: z.k,
-      size: z.k.includes('sleeve')
-        ? 0.11
-        : /shoulder|chest/i.test(z.k) && z.k !== 'Center chest'
-          ? 0.14
-          : 0.225,
-    });
-  const drag = (side, x, y) =>
+  const snap = (z) => put({ x: z.x, y: z.y, zone: z.k, size: sizeFor(z.k) });
+  const move = (side, x, y) =>
     setDesigns((d) =>
       d[side] ? { ...d, [side]: { ...d[side], x, y, zone: 'Custom position' } } : d
     );
-  const transform = (side, patch) =>
-    setDesigns((d) => (d[side] ? { ...d, [side]: { ...d[side], ...patch } } : d));
+  const resize = (side, size) =>
+    setDesigns((d) => (d[side] ? { ...d, [side]: { ...d[side], size } } : d));
   const emb = Object.values(designs).filter((d) => d && d.mode === 'embroidery').length;
-  const price = (p.price + (sl === 'full' && p.sleeves ? 300 : 0) + 400 * emb) * f.qty,
+  const unit = p.price + (sl === 'full' && p.sleeves && !hood ? 300 : 0) + 400 * emb,
+    price = unit * f.qty,
     has = designs.front || designs.back;
+
   const gen = async () => {
     if (!user) return openLogin();
+    setBusy(true);
     try {
       const r = await api.ai(prompt);
-      if (!r.imageUrl) throw new Error('No picture was returned');
+      if (!r.imageUrl)
+        throw new Error('The generator sent back no picture. Try a different description.');
       add(r.imageUrl);
       setMsg(r.remaining != null ? r.remaining + ' AI picture(s) left on your plan.' : '');
     } catch (e) {
       setMsg(
         e.status === 402
-          ? 'You have used your free AI pictures. Upgrade your plan to make more.'
+          ? 'You’ve used your free AI pictures. Upgrade your plan to make more.'
           : e.message
       );
     }
+    setBusy(false);
+  };
+  const fitFor = async (side) => {
+    if (fits.current[side]) return fits.current[side];
+    const url = photoOf(side);
+    if (!url) return null;
+    const im = await new Promise((res) => {
+      const i = new Image();
+      i.crossOrigin = 'anonymous';
+      i.onload = () => res(i);
+      i.onerror = () => res(null);
+      i.src = imgSrc(url);
+    });
+    return im ? (fits.current[side] = fitPhoto(im, pid, sl)) : null;
   };
   const submit = async () => {
     if (!user) return openLogin();
     setErr('');
     try {
-      const ds = ['front', 'back']
-        .filter((s) => designs[s])
-        .map((s) => ({
+      const ds = [];
+      for (const s of ['front', 'back']) {
+        const d = designs[s];
+        if (!d) continue;
+        const ft = await fitFor(s),
+          pp = ft && photoPercent(ft, d.x, d.y);
+        ds.push({
           side: s,
-          zone: designs[s].zone,
-          method: designs[s].mode,
-          x: designs[s].x,
-          y: designs[s].y,
-          size: designs[s].size,
-          imageUrl: designs[s].src,
-          photoX: imageFor(s)
-            ? mapToPhotoPoint(photoAreaFor(pid, s), designs[s].x, designs[s].y).x * 100
-            : null,
-          photoY: imageFor(s)
-            ? mapToPhotoPoint(photoAreaFor(pid, s), designs[s].x, designs[s].y).y * 100
-            : null,
-        }));
+          zone: d.zone,
+          method: d.mode,
+          x: d.x,
+          y: d.y,
+          size: d.size,
+          imageUrl: d.src,
+          photoX: pp ? pp.px : null,
+          photoY: pp ? pp.py : null,
+        });
+      }
       setDone(
         await api.order({
           productId: p.id,
@@ -158,268 +176,274 @@ function Inner({ p, user, openLogin }) {
   };
   if (done)
     return (
-      <div className="wrap pad center">
-        <h2>Order placed</h2>
+      <div className="wrap pad placed">
+        <h1>Your order is in</h1>
         <p>
-          Your order number is <b>{done.code}</b>. Total Rs. {done.total.toLocaleString()}.
+          Order number <b>{done.code}</b>, total Rs. {done.total.toLocaleString()}. We’ll start
+          cutting once it’s confirmed.
         </p>
         <button className="btn" onClick={() => nav('/')}>
-          Keep shopping
+          Back to the shop
         </button>
       </div>
     );
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const sideBtns = (
+    <div className="seg" role="group" aria-label="Side of the garment">
+      {['front', 'back'].map((s) => (
+        <button
+          key={s}
+          aria-pressed={view === s}
+          className={view === s ? 'on' : ''}
+          onClick={() => setView(s)}
+        >
+          {s === 'front' ? 'Front' : 'Back'}
+          {designs[s] && <i className="dot" aria-label="has a design" />}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <div className="wrap studio">
-      <div className="stagebox">
-        {(p.imageUrl || p.backImageUrl) && (
-          <div className="row c" style={{ marginBottom: 6 }}>
-            <button className={'chip' + (!photo ? ' on' : '')} onClick={() => setPhoto(false)}>
-              3D design
-            </button>
-            <button
-              className={'chip' + (photo ? ' on' : '')}
-              onClick={() => {
-                setPhoto(Boolean(imageForSide));
-              }}
-            >
-              Product photo
-            </button>
-          </div>
-        )}
-        {photo && imageForSide ? (
-          <PhotoStage
-            photo={imgSrc(imageForSide)}
-            name={p.name + ' ' + view + ' view'}
-            area={photoAreaFor(pid, view)}
-            design={designs[view]}
-            onMove={(x, y) => drag(view, x, y)}
-            onTransform={(patch) => transform(view, patch)}
-          />
-        ) : (
-          <Shirt3D
-            pid={pid}
-            color={color}
-            sleeve={sleeve}
-            view={view}
-            designs={designs}
-            onDrag={drag}
-            onTransform={transform}
-            onSideChange={(side) => {
-              setView(side);
-              if (photo && !imageFor(side)) setPhoto(false);
-            }}
-          />
-        )}
-        <div className="row c">
-          <button
-            className={'chip' + (view === 'front' ? ' on' : '')}
-            onClick={() => {
-              setView('front');
-              if (photo && !p.imageUrl) setPhoto(false);
-            }}
-          >
-            Front
-          </button>
-          <button
-            className={'chip' + (view === 'back' ? ' on' : '')}
-            onClick={() => {
-              setView('back');
-              if (photo && !p.backImageUrl) setPhoto(false);
-            }}
-          >
-            Back
-          </button>
+    <div className="studio">
+      <section className="mat" aria-label="Design preview">
+        <div className="mat-head">
+          <Link to="/#collection" className="crumb">
+            Collection
+          </Link>
+          <h1>{p.name}</h1>
+          {sideBtns}
         </div>
-        <p className="hint c">
-          {photo
-            ? designs[view]
-              ? 'Drag the picture to place it on the ' + view + ' product photo.'
-              : 'Add a picture, then drag it onto the photo.'
-            : 'Drag the picture to move it. Drag empty space to turn the ' +
-              p.name.toLowerCase() +
-              '.'}
-        </p>
-        {imageForSide && !photo && designs[view] && (
-          <div className="live">
-            <PhotoStage
-              photo={imgSrc(imageForSide)}
-              name={p.name + ' ' + view + ' view'}
-              area={photoAreaFor(pid, view)}
-              design={designs[view]}
-              onMove={(x, y) => drag(view, x, y)}
-              onTransform={(patch) => transform(view, patch)}
+        <div className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}>
+          <div className="v3d">
+            <Shirt3D
+              pid={pid}
+              color={color}
+              sleeve={sleeve}
+              view={view}
+              designs={designs}
+              onDrag={move}
+              onResize={resize}
+              onFacing={setView}
             />
-            <p className="hint c">Live preview on the real product {view}</p>
+            {main === 'photo' && photo && (
+              <button className="swap" onClick={() => setMain('3d')}>
+                Show 3D larger
+              </button>
+            )}
           </div>
-        )}
-      </div>
-      <div className="panel">
-        <p className="eyebrow">Atelier / custom order</p>
-        <h2>{p.name}</h2>
+          {photo && (
+            <div className="vphoto">
+              <PhotoStage
+                photo={imgSrc(photo)}
+                name={p.name + ', ' + view + ' photo'}
+                pid={pid}
+                sleeve={sl}
+                design={cur}
+                onMove={(x, y) => move(view, x, y)}
+                onFit={(ft) => (fits.current[view] = ft)}
+              />
+              {main === '3d' && (
+                <button className="swap" onClick={() => setMain('photo')}>
+                  Show photo larger
+                </button>
+              )}
+              <span className="tag-note">On the real {view}</span>
+            </div>
+          )}
+        </div>
+        <p className="mat-hint">
+          {cur
+            ? 'Drag the picture to place it. Scroll over it to resize. Drag the fabric to turn the ' +
+              p.name.toLowerCase() +
+              '.'
+            : 'Drag to turn the ' + p.name.toLowerCase() + '. Add a picture to start.'}
+        </p>
+      </section>
+
+      <aside className="panel">
         {step === 'design' ? (
           <>
-            <div className="box">
-              <h4>01 · Choose your cloth</h4>
-              <p className="hint">A considered palette in a soft, cotton finish.</p>
-              <div className="row">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    aria-label={'Colour ' + c}
-                    aria-pressed={c === color}
-                    className={'sw' + (c === color ? ' on' : '')}
-                    style={{ background: c }}
-                    onClick={() => setColor(c)}
-                  />
-                ))}
-              </div>
-              {p.sleeves && !sl0 && (
-                <>
-                  <h4>Sleeve finish</h4>
-                  <div className="row">
+            <ol className="steps">
+              <li>
+                <h2>Fabric colour</h2>
+                <div className="swatches">
+                  {COLORS.map((c) => (
                     <button
-                      className={'chip' + (sleeve === 'short' ? ' on' : '')}
+                      key={c}
+                      aria-label={COLOR_NAMES[c]}
+                      aria-pressed={c === color}
+                      title={COLOR_NAMES[c]}
+                      className={'sw' + (c === color ? ' on' : '')}
+                      style={{ '--c': c }}
+                      onClick={() => setColor(c)}
+                    />
+                  ))}
+                  <span className="swname">{COLOR_NAMES[color] || color}</span>
+                </div>
+                {p.sleeves && !hood && (
+                  <div className="seg sm" role="group" aria-label="Sleeves">
+                    <button
+                      className={sleeve === 'short' ? 'on' : ''}
+                      aria-pressed={sleeve === 'short'}
                       onClick={() => setSleeve('short')}
                     >
-                      Short
+                      Short sleeves
                     </button>
                     <button
-                      className={'chip' + (sleeve === 'full' ? ' on' : '')}
+                      className={sleeve === 'full' ? 'on' : ''}
+                      aria-pressed={sleeve === 'full'}
                       onClick={() => setSleeve('full')}
                     >
-                      Full (+Rs. 300)
+                      Full sleeves +Rs. 300
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-            <div className="box">
-              <h4>02 · Your artwork · {view}</h4>
-              <input
-                type="file"
-                accept="image/*"
-                aria-label="Upload a picture"
-                onChange={async (e) => {
-                  const fl = e.target.files[0];
-                  if (fl) add(await fileToDataUrl(fl));
-                }}
-              />
-              <label htmlFor="ai">Or generate one with AI</label>
-              <div className="row nw">
-                <input
-                  id="ai"
-                  placeholder="e.g. neon tiger"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                />
-                <button className="btn" disabled={!prompt.trim()} onClick={gen}>
-                  Generate
-                </button>
-              </div>
-              {cur && (
-                <div style={{ marginTop: 10 }}>
-                  <button className="chip" onClick={async () => add(await removeWhite(cur.src))}>
-                    Remove white background
+                )}
+              </li>
+              <li>
+                <h2>Picture for the {view}</h2>
+                <label className="drop">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const fl = e.target.files[0];
+                      if (fl) add(await fileToDataUrl(fl));
+                      e.target.value = '';
+                    }}
+                  />
+                  <span className="drop-main">Upload a picture</span>
+                  <span className="drop-sub">PNG with a clear background works best</span>
+                </label>
+                <label htmlFor="ai" className="lbl">
+                  Or describe one for AI to draw
+                </label>
+                <div className="inline">
+                  <input
+                    id="ai"
+                    placeholder="A tiger made of neon lines"
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                  />
+                  <button className="btn" disabled={!prompt.trim() || busy} onClick={gen}>
+                    {busy ? 'Drawing…' : 'Generate'}
                   </button>
                 </div>
-              )}
-              {msg && <p className="hint">{msg}</p>}
-              {gallery.length > 0 && (
-                <div className="thumbs">
-                  {gallery.map((u) => (
-                    <button key={u} className={u === cur?.src ? 'on' : ''} onClick={() => add(u)}>
-                      <img src={u} alt="Your picture" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {cur && (
-              <>
-                <div className="box">
-                  <h4>03 · Place your artwork · {view}</h4>
-                  <div className="row">
-                    {zones.map((z) => (
+                {msg && <p className="hint">{msg}</p>}
+                {gallery.length > 0 && (
+                  <div className="thumbs" role="group" aria-label="Your pictures">
+                    {gallery.map((u) => (
                       <button
-                        key={z.k}
-                        className={'chip' + (cur.zone === z.k ? ' on' : '')}
-                        onClick={() => snap(z)}
+                        key={u}
+                        aria-pressed={u === cur?.src}
+                        className={u === cur?.src ? 'on' : ''}
+                        onClick={() => add(u)}
                       >
-                        {z.k}
+                        <img src={u} alt="One of your pictures" />
                       </button>
                     ))}
                   </div>
-                  <label htmlFor="sz">Size</label>
-                  <input
-                    id="sz"
-                    type="range"
-                    min="0.05"
-                    max="0.56"
-                    step="0.01"
-                    value={cur.size}
-                    onChange={(e) => put({ size: +e.target.value })}
-                  />
-                  <label htmlFor="rotation">Rotation</label>
-                  <input
-                    id="rotation"
-                    type="range"
-                    min="-180"
-                    max="180"
-                    value={cur.rotation || 0}
-                    onChange={(e) => put({ rotation: +e.target.value })}
-                  />
-                  <p className="hint">
-                    Pinch the artwork to resize it, or use these precise controls.
-                  </p>
-                </div>
-                <div className="box">
-                  <h4>04 · Choose a finish</h4>
-                  <div className="row">
+                )}
+                {cur && (
+                  <button className="textbtn" onClick={async () => add(await removeWhite(cur.src))}>
+                    Remove the white background
+                  </button>
+                )}
+              </li>
+              <li className={cur ? '' : 'off'}>
+                <h2>Placement</h2>
+                {cur ? (
+                  <>
+                    <div className="chips">
+                      {zones.map((z) => (
+                        <button
+                          key={z.k}
+                          className={'chip' + (cur.zone === z.k ? ' on' : '')}
+                          onClick={() => snap(z)}
+                        >
+                          {z.k}
+                        </button>
+                      ))}
+                    </div>
+                    <label htmlFor="sz" className="lbl">
+                      Size{' '}
+                      <span className="mu">
+                        about {Math.round(cur.size * CM_PER_UNIT)} cm on the longest side
+                      </span>
+                    </label>
+                    <input
+                      id="sz"
+                      type="range"
+                      min="30"
+                      max="200"
+                      value={cur.size}
+                      onChange={(e) => put({ size: +e.target.value })}
+                    />
+                  </>
+                ) : (
+                  <p className="mu">Add a picture first.</p>
+                )}
+              </li>
+              <li className={cur ? '' : 'off'}>
+                <h2>Finish</h2>
+                {cur ? (
+                  <>
+                    <div className="finish">
+                      <button
+                        className={'fin print' + (cur.mode === 'print' ? ' on' : '')}
+                        aria-pressed={cur.mode === 'print'}
+                        onClick={() => put({ mode: 'print' })}
+                      >
+                        <b>Print</b>
+                        <span>Smooth ink, any picture</span>
+                      </button>
+                      <button
+                        className={'fin emb' + (cur.mode === 'embroidery' ? ' on' : '')}
+                        aria-pressed={cur.mode === 'embroidery'}
+                        onClick={() => put({ mode: 'embroidery' })}
+                      >
+                        <b>Embroidery</b>
+                        <span>Raised thread, +Rs. 400</span>
+                      </button>
+                    </div>
                     <button
-                      className={'chip' + (cur.mode === 'print' ? ' on' : '')}
-                      onClick={() => put({ mode: 'print' })}
-                    >
-                      Print
-                    </button>
-                    <button
-                      className={'chip' + (cur.mode === 'embroidery' ? ' on' : '')}
-                      onClick={() => put({ mode: 'embroidery' })}
-                    >
-                      Embroidered (+Rs. 400)
-                    </button>
-                    <button
-                      className="chip"
+                      className="textbtn danger"
                       onClick={() => setDesigns((d) => ({ ...d, [view]: null }))}
                     >
-                      Remove this design
+                      Remove the {view} design
                     </button>
-                  </div>
-                </div>
-              </>
-            )}
-            <div className="box studio-total">
-              <div className="total">
-                <span>Total</span>
-                <span>Rs. {price.toLocaleString()}</span>
+                  </>
+                ) : (
+                  <p className="mu">Print or embroidery, chosen for each side.</p>
+                )}
+              </li>
+            </ol>
+            <div className="bill">
+              <div>
+                <span className="mu">Total</span>
+                <b>Rs. {price.toLocaleString()}</b>
               </div>
-              <button className="btn full" disabled={!has} onClick={() => setStep('checkout')}>
-                Proceed to order
+              <button className="btn" disabled={!has} onClick={() => setStep('checkout')}>
+                Continue to delivery
               </button>
-              {!has && <p className="hint">Add a picture first.</p>}
             </div>
           </>
         ) : (
-          <div className="box">
-            <h4>Delivery details</h4>
+          <div className="checkout">
+            <h2>Delivery details</h2>
             <label htmlFor="n">Full name</label>
-            <input id="n" value={f.name} onChange={set('name')} />
+            <input id="n" autoComplete="name" value={f.name} onChange={set('name')} />
             <label htmlFor="ph">Phone</label>
-            <input id="ph" value={f.phone} onChange={set('phone')} />
+            <input id="ph" autoComplete="tel" value={f.phone} onChange={set('phone')} />
             <label htmlFor="ad">Address</label>
-            <textarea id="ad" rows="3" value={f.address} onChange={set('address')} />
-            <div className="row nw">
-              <div className="fl">
+            <textarea
+              id="ad"
+              rows="3"
+              autoComplete="street-address"
+              value={f.address}
+              onChange={set('address')}
+            />
+            <div className="two">
+              <div>
                 <label htmlFor="s2">Size</label>
                 <select id="s2" value={f.size} onChange={set('size')}>
                   {['S', 'M', 'L', 'XL', 'XXL'].map((s) => (
@@ -427,7 +451,7 @@ function Inner({ p, user, openLogin }) {
                   ))}
                 </select>
               </div>
-              <div className="fl">
+              <div>
                 <label htmlFor="q">Quantity</label>
                 <input
                   id="q"
@@ -438,24 +462,24 @@ function Inner({ p, user, openLogin }) {
                 />
               </div>
             </div>
-            <label htmlFor="nt">Note (optional)</label>
+            <label htmlFor="nt">Note for the workshop (optional)</label>
             <input id="nt" value={f.note} onChange={set('note')} />
-            <div className="total">
-              <span>Total</span>
-              <span>Rs. {price.toLocaleString()}</span>
-            </div>
             {err && <p className="err">{err}</p>}
-            <div className="row">
-              <button className="btn ghost" onClick={() => setStep('design')}>
-                Back to design
-              </button>
+            <div className="bill">
+              <div>
+                <span className="mu">Total</span>
+                <b>Rs. {price.toLocaleString()}</b>
+              </div>
               <button className="btn" disabled={!f.name || !f.phone || !f.address} onClick={submit}>
-                {user ? 'Place order' : 'Log in to order'}
+                {user ? 'Place order' : 'Log in to place order'}
               </button>
             </div>
+            <button className="textbtn" onClick={() => setStep('design')}>
+              Back to the design
+            </button>
           </div>
         )}
-      </div>
+      </aside>
     </div>
   );
 }

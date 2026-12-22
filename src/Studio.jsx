@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
-import PhotoStage, { fitPhoto, photoPercent } from './PhotoStage';
+import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
 import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './shapes';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
@@ -126,9 +126,10 @@ function Inner({ p, user, openLogin }) {
     setBusy(false);
   };
   const fitFor = async (side) => {
-    if (fits.current[side]) return fits.current[side];
-    const url = photoOf(side);
-    if (!url) return null;
+    const main = photoOf(side);
+    if (!main) return null;
+    const url = colourPhoto(main, color) || main; // the photo the customer actually saw
+    if (fits.current[side] && fits.current[side].src === url) return fits.current[side];
     const im = await new Promise((res) => {
       const i = new Image();
       i.crossOrigin = 'anonymous';
@@ -136,7 +137,7 @@ function Inner({ p, user, openLogin }) {
       i.onerror = () => res(null);
       i.src = imgSrc(url).split('#')[0];
     });
-    return im ? (fits.current[side] = fitPhoto(im, pid, sl, url)) : null;
+    return im ? (fits.current[side] = { ...fitPhoto(im, pid, sl, url), src: url }) : null;
   };
   const submit = async () => {
     if (!user) return openLogin();
@@ -241,7 +242,9 @@ function Inner({ p, user, openLogin }) {
                 sleeve={sl}
                 design={cur}
                 onMove={(x, y) => move(view, x, y)}
-                onFit={(ft) => (fits.current[view] = ft)}
+                onFit={(ft) =>
+                  (fits.current[view] = { ...ft, src: colourPhoto(photo, color) || photo })
+                }
                 color={color}
               />
               {main === '3d' && (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { anatomy, designBox, embroider, filledPath } from './garment';
+import { imgSrc } from './api';
 
 /*
  * The product photo preview.
@@ -211,18 +212,44 @@ function garmentPixels(px, w, h, bgAt, gc, loose) {
   return m;
 }
 
-/**
- * A fit marked by hand in the admin portal, stored at the end of the photo's address:
- * /uploads/abc.jpg#fit=<centre x>,<shoulders y>,<hem y> as fractions of the photo's width and height.
+/*
+ * Extra facts about a product photo are kept after a # at the end of its address, so the backend stores
+ * them with no database change (browsers ignore that part when loading the image):
+ *   /uploads/abc.jpg#fit=0.5,0.21,0.93&black=/uploads/def.jpg
+ * fit   = centre x, shoulders y, hem y, as fractions of the photo, marked by hand in the admin portal
+ * black / white = the same product photographed in that colour, shown instead of dyeing the photo
  */
+const params = (url) => new URLSearchParams((url || '').split('#')[1] || '');
+const build = (url, ps) => {
+  const q = ps.toString().replace(/%2F/g, '/').replace(/%2C/g, ',');
+  return url.split('#')[0] + (q ? '#' + q : '');
+};
 export function manualFit(url) {
-  const m = /#fit=([\d.]+),([\d.]+),([\d.]+)/.exec(url || '');
+  const v = params(url).get('fit'),
+    m = v && /^([\d.]+),([\d.]+),([\d.]+)$/.exec(v);
   return m ? { cx: +m[1], top: +m[2], hem: +m[3] } : null;
 }
-export const withFit = (url, mf) =>
-  url.split('#')[0] +
-  '#fit=' +
-  [mf.cx, mf.top, mf.hem].map((v) => Math.max(0, Math.min(1, v)).toFixed(4)).join(',');
+export const withFit = (url, mf) => {
+  const ps = params(url);
+  ps.set(
+    'fit',
+    [mf.cx, mf.top, mf.hem].map((v) => Math.max(0, Math.min(1, v)).toFixed(4)).join(',')
+  );
+  return build(url, ps);
+};
+export const COLOR_KEYS = { '#ffffff': 'white', '#1b1b1f': 'black' };
+/** The photo of this product in the given colour, if one was uploaded. */
+export const colourPhoto = (url, hex) => {
+  const key = COLOR_KEYS[hex],
+    v = key && params(url).get(key);
+  return v && v.startsWith('/uploads/') ? v : null;
+};
+export const withColourPhoto = (url, key, path) => {
+  const ps = params(url);
+  if (path) ps.set(key, path.split('#')[0]);
+  else ps.delete(key);
+  return build(url, ps);
+};
 
 /**
  * Finds the garment in a product photo. Returns the photo-to-garment mapping, a cut-out mask and the
@@ -416,11 +443,15 @@ export function recolorPhoto(img, f, hex) {
       // soft at the edges: fades out as the pixel looks more like background or less like the garment
       const hue = Math.hypot(cc[1] - f.gc[1], cc[2] - f.gc[2]),
         dy = Math.abs(cc[0] - f.gc[0]);
-      const a =
-        Math.min(1, Math.max(0, (26 - hue) / 8)) *
-        Math.min(1, Math.max(0, (70 - dy) / 14)) *
-        Math.min(1, Math.max(0, (bd - 6) / 10)) *
-        (coarse[i + 3] / 255);
+      // well inside the shirt only the colour test applies (skin and trousers stay as they are); at the edge the
+      // backdrop test fades it out. Without this split, a white shirt on a light backdrop kept a pale rim when dyed.
+      const firm = coarse[i + 3] >= 250,
+        a =
+          Math.min(1, Math.max(0, (26 - hue) / 8)) *
+          Math.min(1, Math.max(0, (70 - dy) / 14)) *
+          (firm
+            ? Math.min(1, Math.max(0, (bd - 1) / 4))
+            : Math.min(1, Math.max(0, (bd - 7) / 8)) * (coarse[i + 3] / 255));
       alpha[k] = a;
       if (a > 0.95) {
         ySum += 0.2126 * toLin(p[i]) + 0.7152 * toLin(p[i + 1]) + 0.0722 * toLin(p[i + 2]);
@@ -439,7 +470,7 @@ export function recolorPhoto(img, f, hex) {
     if (!a) continue;
     const i = k * 4,
       yv = 0.2126 * toLin(p[i]) + 0.7152 * toLin(p[i + 1]) + 0.0722 * toLin(p[i + 2]),
-      sh = Math.max(0.2, Math.min(2.2, Math.pow(yv / yRef, gain)));
+      sh = Math.max(0.2, Math.min(gain > 1 ? 1.7 : 2.2, Math.pow(yv / yRef, gain))); // no bright streaks on dark fabric
     for (let ch = 0; ch < 3; ch++)
       p[i + ch] = Math.round(p[i + ch] * (1 - a) + toSrgb(Math.min(1, tl[ch] * sh)) * a);
   }
@@ -563,7 +594,17 @@ function paintPhoto(canvas, photo, dimg, d, f) {
   return { x0, y0, dw, dh };
 }
 
-export default function PhotoStage({
+export default function PhotoStage(props) {
+  // a photo taken in the chosen colour beats a dyed one
+  const alt = props.color && colourPhoto(props.photo, props.color);
+  return alt ? (
+    <PhotoView {...props} key={alt} photo={imgSrc(alt)} color={null} />
+  ) : (
+    <PhotoView {...props} />
+  );
+}
+
+function PhotoView({
   photo,
   name,
   design,

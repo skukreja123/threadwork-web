@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
 import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './shapes';
+import DesignPicker from './DesignPicker';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 
@@ -84,6 +85,7 @@ function Inner({ p, user, openLogin }) {
     if (!photo && main === 'photo') setMain('3d');
   }, [photo, main]);
 
+  const [pick, setPick] = useState(null); // a photo of a garment to take a design from
   const put = (patch) => setDesigns((d) => ({ ...d, [view]: { ...d[view], ...patch } }));
   const add = (src) => {
     setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 6));
@@ -319,6 +321,29 @@ function Inner({ p, user, openLogin }) {
                   <span className="drop-main">Upload a picture</span>
                   <span className="drop-sub">PNG with a clear background works best</span>
                 </label>
+                <label className="drop drop-alt">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const fl = e.target.files[0];
+                      if (fl) setPick(await fileToDataUrl(fl));
+                      e.target.value = '';
+                    }}
+                  />
+                  <span className="drop-main">Take a design from a photo</span>
+                  <span className="drop-sub">A photo of a shirt or hoodie with a design you like</span>
+                </label>
+                {pick && (
+                  <DesignPicker
+                    src={pick}
+                    onClose={() => setPick(null)}
+                    onUse={(png) => {
+                      add(png);
+                      setPick(null);
+                    }}
+                  />
+                )}
                 <label htmlFor="ai" className="lbl">
                   Or describe one for AI to draw
                 </label>

@@ -1,9 +1,10 @@
 export const PATHS = {
   s: 'M130 62L90 77L40 132L75 162L105 137L105 400L295 400L295 137L325 162L360 132L310 77L270 62Q200 100 130 62Z',
-  l: 'M130 70L85 85L35 330L75 340L108 170L108 400L292 400L292 170L325 340L365 330L315 85L270 70Q200 110 130 70Z',
+  // long sleeves hang down beside the body, as in photos of people wearing them, with a small gap at the sides
+  l: 'M130 70L80 88L58 380L98 388L106 190L118 196L118 400L282 400L282 196L294 190L302 388L342 380L320 88L270 70Q200 110 130 70Z',
   w: 'M135 62L100 75L60 120L90 145L110 125L115 300L285 300L290 125L310 145L340 120L300 75L265 62Q200 95 135 62Z',
   ds: 'M125 70L75 85L30 175L68 195L92 160L92 400L308 400L308 160L332 195L370 175L325 85L275 70Q200 108 125 70Z',
-  dl: 'M125 70L75 85L25 340L65 350L92 190L92 400L308 400L308 190L335 350L375 340L325 85L275 70Q200 108 125 70Z',
+  dl: 'M125 70L72 90L52 380L92 388L100 200L112 205L112 400L288 400L288 205L300 200L308 388L348 380L328 90L275 70Q200 108 125 70Z',
 };
 export function pathFor(pid, sleeve) {
   if (pid === 'wtop') return PATHS.w;
@@ -13,7 +14,7 @@ export function pathFor(pid, sleeve) {
 export function zonesFor(pid, sleeve, view) {
   const long = pid === 'hoodie' || sleeve === 'full';
   const sy = pid === 'drop' ? (long ? 260 : 140) : long ? 250 : 122;
-  const sx = pid === 'drop' ? (long ? 58 : 55) : 72;
+  const sx = pid === 'drop' ? (long ? 78 : 55) : long ? 84 : 72;
   const sl = [
     { k: 'Left sleeve', x: 400 - sx, y: sy },
     { k: 'Right sleeve', x: sx, y: sy },

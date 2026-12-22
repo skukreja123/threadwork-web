@@ -434,7 +434,8 @@ export function embroider(img, pw, ph) {
   const id = q.getImageData(0, 0, o.width, o.height),
     p = id.data;
   for (let i = 0; i < p.length; i += 4) {
-    for (let c = 0; c < 3; c++) p[i + c] = Math.min(255, Math.round(p[i + c] / 42) * 42);
+    // flatten into thread-like shades, in steps small enough that a colour keeps its hue (cream stays cream)
+    for (let c = 0; c < 3; c++) p[i + c] = Math.min(255, Math.round(p[i + c] / 16) * 16);
     p[i + 3] = p[i + 3] > 110 ? 255 : 0; // thread is either there or not
   }
   q.putImageData(id, 0, 0);

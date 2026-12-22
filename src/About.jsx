@@ -5,9 +5,21 @@ import { api, imgSrc } from './api';
 import { COLORS } from './shapes';
 
 const VALUES = [
-  ['preview', 'See it in 3D before you order', 'Turn your garment and check the placement before placing an order.'],
-  ['finish', 'Print or embroidery on every design', 'Choose the finish that suits each design on your piece.'],
-  ['sides', 'Front and back designs', 'Create a separate design for the front and back of your garment.'],
+  [
+    'preview',
+    'See it in 3D before you order',
+    'Turn your garment and check the placement before placing an order.',
+  ],
+  [
+    'finish',
+    'Print or embroidery on every design',
+    'Choose the finish that suits each design on your piece.',
+  ],
+  [
+    'sides',
+    'Front and back designs',
+    'Create a separate design for the front and back of your garment.',
+  ],
 ];
 
 const STEPS = [
@@ -69,7 +81,9 @@ export default function About() {
     api
       .products()
       .then((products) =>
-        setProduct(products.find((item) => item.imageUrl || item.backImageUrl) || products[0] || null)
+        setProduct(
+          products.find((item) => item.imageUrl || item.backImageUrl) || products[0] || null
+        )
       )
       .catch((error) => {
         setProduct(null);
@@ -104,7 +118,10 @@ export default function About() {
             Threadwork is a custom apparel studio where you can choose a garment, place your art,
             and select print or embroidery.
           </p>
-          <p className="about-placeholder">[Your story here — share what inspired Threadwork.]</p>
+          <p className="about-placeholder">
+            We bring thoughtful design tools and considered finishes together, so every piece starts
+            with your idea and ends with something made to feel like yours.
+          </p>
         </div>
         <div className="about-product box">
           <div className="row c" role="group" aria-label="Product photo side">

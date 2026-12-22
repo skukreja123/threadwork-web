@@ -10,7 +10,7 @@ const theme = (name) => getComputedStyle(document.documentElement).getPropertyVa
 const makeMark = () =>
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="${theme('--surface')}"/><circle cx="50" cy="50" r="44" fill="none" stroke="${theme('--accent')}" stroke-width="5" stroke-dasharray="9 6"/><text x="50" y="62" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="34" fill="${theme('--ink')}">TW</text></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="${theme('--surface')}"/><circle cx="50" cy="50" r="44" fill="none" stroke="${theme('--accent')}" stroke-width="3" stroke-dasharray="5 4"/><text x="50" y="62" text-anchor="middle" font-family="serif" font-weight="700" font-size="32" fill="${theme('--ink')}">TW</text></svg>`
   );
 const SPOTS = [
   { k: 'Left chest', x: 245, y: 140, s: 54 },
@@ -127,7 +127,14 @@ export default function Home() {
   const q = SPOTS[i],
     emb = i % 2 === 1,
     designs = {
-      front: { src: mark, x: q.x, y: q.y, size: q.s, mode: emb ? 'embroidery' : 'print' },
+      front: {
+        src: mark,
+        x: q.x / 400,
+        y: q.y / 440,
+        size: q.s / 400,
+        rotation: 0,
+        mode: emb ? 'embroidery' : 'print',
+      },
       back: null,
     };
   const shown = (list || []).filter(
@@ -150,15 +157,31 @@ export default function Home() {
     <main>
       <Progress />
       <div className="ann">Design in 3D. Print or embroider. Front and back.</div>
-      <section className="wrap hero">
+      <section
+        className="wrap hero"
+        onPointerMove={(e) => {
+          if (e.pointerType === 'touch') return;
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty(
+            '--hero-y',
+            `${((e.clientX - r.left) / r.width - 0.5) * 3}deg`
+          );
+          e.currentTarget.style.setProperty(
+            '--hero-x',
+            `${(0.5 - (e.clientY - r.top) / r.height) * 2}deg`
+          );
+        }}
+        onPointerLeave={(e) => {
+          e.currentTarget.style.setProperty('--hero-y', '0deg');
+          e.currentTarget.style.setProperty('--hero-x', '0deg');
+        }}
+      >
         <div>
           <p className="eyebrow">Custom apparel studio</p>
           <h1>
-            {'Design it. See it. Wear it.'.split(' ').map((w, k) => (
-              <span className="w" key={k}>
-                <span style={{ animationDelay: k * 110 + 'ms' }}>{w}&nbsp;</span>
-              </span>
-            ))}
+            Design it.
+            <br />
+            Wear your <em>story.</em>
           </h1>
           <p className="lead">
             Pick a piece, add your own picture or an AI-made one, and place it exactly where you
@@ -177,9 +200,10 @@ export default function Home() {
             <li>Print or embroidery</li>
             <li>Front and back designs</li>
           </ul>
+          <p className="hero-note">Thoughtfully made, one idea at a time.</p>
         </div>
         <div className="stage">
-          <Shirt3D pid="tee" color="#15171C" designs={designs} view="front" animate />
+          <Shirt3D pid="tee" color={theme('--graphite')} designs={designs} view="front" animate />
           <div className="spots" aria-live="off">
             {SPOTS.map((s, k) => (
               <span key={s.k} className={'spot' + (k === i ? ' on' : '')}>

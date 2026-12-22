@@ -21,6 +21,9 @@ export default function AuthPage({ mode }) {
     <div className="authpage">
       <aside className="authside">
         <Link to="/" className="logo light">
+          <span className="logo-mark" aria-hidden="true">
+            TW
+          </span>
           thread<i>work</i>
         </Link>
         <div>
@@ -45,7 +48,7 @@ export default function AuthPage({ mode }) {
             fontWeight="800"
             fontSize="28"
             className="shirtmark-text"
-            fontFamily="Arial,sans-serif"
+            fontFamily="serif"
           >
             TW
           </text>
@@ -54,6 +57,9 @@ export default function AuthPage({ mode }) {
       <main className="authmain">
         <div className="authwrap">
           <Link to="/" className="logo mobonly">
+            <span className="logo-mark" aria-hidden="true">
+              TW
+            </span>
             thread<i>work</i>
           </Link>
           <AuthForm

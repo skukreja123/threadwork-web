@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Shirt3D from './Shirt3D';
 import PhotoStage from './PhotoStage';
-import { COLORS, fileToDataUrl, removeWhite, zonesFor } from './shapes';
+import {
+  COLORS,
+  fileToDataUrl,
+  mapToPhotoPoint,
+  photoAreaFor,
+  removeWhite,
+  zonesFor,
+} from './shapes';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 
@@ -56,7 +63,8 @@ function Inner({ p, user, openLogin }) {
   const sl = sl0 ? 'full' : sleeve,
     zones = zonesFor(pid, sl, view),
     cur = designs[view],
-    imageForSide = view === 'back' ? p.backImageUrl : p.imageUrl;
+    imageForSide = view === 'back' ? p.backImageUrl : p.imageUrl,
+    imageFor = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl);
   const put = (patch) => setDesigns((d) => ({ ...d, [view]: { ...d[view], ...patch } }));
   const add = (src) => {
     setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 6));
@@ -69,7 +77,8 @@ function Inner({ p, user, openLogin }) {
               src,
               x: zones[0].x,
               y: zones[0].y,
-              size: 90,
+              size: 0.225,
+              rotation: 0,
               mode: 'print',
               zone: zones[0].k,
             },
@@ -82,15 +91,17 @@ function Inner({ p, user, openLogin }) {
       y: z.y,
       zone: z.k,
       size: z.k.includes('sleeve')
-        ? 44
+        ? 0.11
         : /shoulder|chest/i.test(z.k) && z.k !== 'Center chest'
-          ? 56
-          : 90,
+          ? 0.14
+          : 0.225,
     });
   const drag = (side, x, y) =>
     setDesigns((d) =>
       d[side] ? { ...d, [side]: { ...d[side], x, y, zone: 'Custom position' } } : d
     );
+  const transform = (side, patch) =>
+    setDesigns((d) => (d[side] ? { ...d, [side]: { ...d[side], ...patch } } : d));
   const emb = Object.values(designs).filter((d) => d && d.mode === 'embroidery').length;
   const price = (p.price + (sl === 'full' && p.sleeves ? 300 : 0) + 400 * emb) * f.qty,
     has = designs.front || designs.back;
@@ -123,8 +134,12 @@ function Inner({ p, user, openLogin }) {
           y: designs[s].y,
           size: designs[s].size,
           imageUrl: designs[s].src,
-          photoX: s === 'front' && p.imageUrl ? designs[s].x / 4 : null,
-          photoY: s === 'front' && p.imageUrl ? designs[s].y / 4.4 : null,
+          photoX: imageFor(s)
+            ? mapToPhotoPoint(photoAreaFor(pid, s), designs[s].x, designs[s].y).x * 100
+            : null,
+          photoY: imageFor(s)
+            ? mapToPhotoPoint(photoAreaFor(pid, s), designs[s].x, designs[s].y).y * 100
+            : null,
         }));
       setDone(
         await api.order({
@@ -165,8 +180,7 @@ function Inner({ p, user, openLogin }) {
             <button
               className={'chip' + (photo ? ' on' : '')}
               onClick={() => {
-                setPhoto(true);
-                setView('front');
+                setPhoto(Boolean(imageForSide));
               }}
             >
               Product photo
@@ -177,23 +191,10 @@ function Inner({ p, user, openLogin }) {
           <PhotoStage
             photo={imgSrc(imageForSide)}
             name={p.name + ' ' + view + ' view'}
-            design={
-              designs[view] && {
-                ...designs[view],
-                px: designs[view].x / 4,
-                py: designs[view].y / 4.4,
-              }
-            }
-            onMove={(px, py) =>
-              setDesigns((d) =>
-                d[view]
-                  ? {
-                      ...d,
-                      [view]: { ...d[view], x: px * 4, y: py * 4.4, zone: 'Custom position' },
-                    }
-                  : d
-              )
-            }
+            area={photoAreaFor(pid, view)}
+            design={designs[view]}
+            onMove={(x, y) => drag(view, x, y)}
+            onTransform={(patch) => transform(view, patch)}
           />
         ) : (
           <Shirt3D
@@ -203,6 +204,11 @@ function Inner({ p, user, openLogin }) {
             view={view}
             designs={designs}
             onDrag={drag}
+            onTransform={transform}
+            onSideChange={(side) => {
+              setView(side);
+              if (photo && !imageFor(side)) setPhoto(false);
+            }}
           />
         )}
         <div className="row c">
@@ -239,23 +245,29 @@ function Inner({ p, user, openLogin }) {
             <PhotoStage
               photo={imgSrc(imageForSide)}
               name={p.name + ' ' + view + ' view'}
-              design={{ ...designs[view], px: designs[view].x / 4, py: designs[view].y / 4.4 }}
+              area={photoAreaFor(pid, view)}
+              design={designs[view]}
+              onMove={(x, y) => drag(view, x, y)}
+              onTransform={(patch) => transform(view, patch)}
             />
             <p className="hint c">Live preview on the real product {view}</p>
           </div>
         )}
       </div>
       <div className="panel">
+        <p className="eyebrow">Atelier / custom order</p>
         <h2>{p.name}</h2>
         {step === 'design' ? (
           <>
             <div className="box">
-              <h4>Colour</h4>
+              <h4>01 · Choose your cloth</h4>
+              <p className="hint">A considered palette in a soft, cotton finish.</p>
               <div className="row">
                 {COLORS.map((c) => (
                   <button
                     key={c}
                     aria-label={'Colour ' + c}
+                    aria-pressed={c === color}
                     className={'sw' + (c === color ? ' on' : '')}
                     style={{ background: c }}
                     onClick={() => setColor(c)}
@@ -264,7 +276,7 @@ function Inner({ p, user, openLogin }) {
               </div>
               {p.sleeves && !sl0 && (
                 <>
-                  <h4>Sleeves</h4>
+                  <h4>Sleeve finish</h4>
                   <div className="row">
                     <button
                       className={'chip' + (sleeve === 'short' ? ' on' : '')}
@@ -283,7 +295,7 @@ function Inner({ p, user, openLogin }) {
               )}
             </div>
             <div className="box">
-              <h4>Picture for the {view}</h4>
+              <h4>02 · Your artwork · {view}</h4>
               <input
                 type="file"
                 accept="image/*"
@@ -326,7 +338,7 @@ function Inner({ p, user, openLogin }) {
             {cur && (
               <>
                 <div className="box">
-                  <h4>Where it goes ({view})</h4>
+                  <h4>03 · Place your artwork · {view}</h4>
                   <div className="row">
                     {zones.map((z) => (
                       <button
@@ -342,14 +354,27 @@ function Inner({ p, user, openLogin }) {
                   <input
                     id="sz"
                     type="range"
-                    min="30"
-                    max="200"
+                    min="0.05"
+                    max="0.56"
+                    step="0.01"
                     value={cur.size}
                     onChange={(e) => put({ size: +e.target.value })}
                   />
+                  <label htmlFor="rotation">Rotation</label>
+                  <input
+                    id="rotation"
+                    type="range"
+                    min="-180"
+                    max="180"
+                    value={cur.rotation || 0}
+                    onChange={(e) => put({ rotation: +e.target.value })}
+                  />
+                  <p className="hint">
+                    Pinch the artwork to resize it, or use these precise controls.
+                  </p>
                 </div>
                 <div className="box">
-                  <h4>How it’s applied</h4>
+                  <h4>04 · Choose a finish</h4>
                   <div className="row">
                     <button
                       className={'chip' + (cur.mode === 'print' ? ' on' : '')}
@@ -373,7 +398,7 @@ function Inner({ p, user, openLogin }) {
                 </div>
               </>
             )}
-            <div className="box">
+            <div className="box studio-total">
               <div className="total">
                 <span>Total</span>
                 <span>Rs. {price.toLocaleString()}</span>

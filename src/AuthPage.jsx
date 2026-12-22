@@ -21,13 +21,10 @@ export default function AuthPage({ mode }) {
     <div className="authpage">
       <aside className="authside">
         <Link to="/" className="logo light">
-          <span className="logo-mark" aria-hidden="true">
-            TW
-          </span>
           thread<i>work</i>
         </Link>
         <div>
-          <h1>Design it. See it. Wear it.</h1>
+          <h1>Your picture, placed where you want it.</h1>
           <ul>
             {POINTS.map((p) => (
               <li key={p[0]}>
@@ -37,29 +34,24 @@ export default function AuthPage({ mode }) {
             ))}
           </ul>
         </div>
-        <svg viewBox="0 0 400 440" className="sideshirt" aria-hidden="true">
-          <path d={PATHS.s} className="shirtwash" />
-          <path d={PATHS.s} className="stitchw" fill="none" />
-          <circle cx="245" cy="140" r="27" className="shirtmark" />
-          <text
-            x="245"
-            y="151"
-            textAnchor="middle"
-            fontWeight="800"
-            fontSize="28"
-            className="shirtmark-text"
-            fontFamily="serif"
-          >
-            TW
+        <svg viewBox="-10 20 420 420" className="sideshirt" aria-hidden="true">
+          <path d={PATHS.s} className="piece" />
+          <path
+            d="M200 120V370M200 120l-7 14M200 120l7 14M200 370l-7-14M200 370l7-14"
+            className="grain"
+          />
+          <path d="M100 250h10M290 250h10M190 400v-10M210 400v-10" className="notch" />
+          <text x="214" y="250" className="pattern-note">
+            Front
+          </text>
+          <text x="214" y="274" className="pattern-note small">
+            cut 1 on fold
           </text>
         </svg>
       </aside>
       <main className="authmain">
         <div className="authwrap">
           <Link to="/" className="logo mobonly">
-            <span className="logo-mark" aria-hidden="true">
-              TW
-            </span>
             thread<i>work</i>
           </Link>
           <AuthForm

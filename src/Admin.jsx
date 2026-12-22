@@ -4,7 +4,6 @@ import Flat from './Flat';
 import PhotoStage from './PhotoStage';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
-import { photoAreaFor } from './shapes';
 function useLoad(fn) {
   const [d, setD] = useState(null),
     [e, setE] = useState('');
@@ -60,17 +59,6 @@ function Orders() {
             y: normalized(d) ? d.y * 440 : d.y,
             size: normalized(d) ? d.size * 400 : d.size,
           };
-        const photoDesign = (d) =>
-          normalized(d)
-            ? { src: d.image_url, x: d.x, y: d.y, size: d.size, rotation: 0, mode: d.method }
-            : {
-                src: d.image_url,
-                x: 0.5,
-                y: 0.5,
-                size: d.size,
-                mode: d.method,
-                photoPoint: { x: d.photo_x / 100, y: d.photo_y / 100 },
-              };
         const photo = front && x.product_image && front.photo_x != null;
         return (
           <article key={x.id} className="order box">
@@ -79,8 +67,9 @@ function Orders() {
                 <PhotoStage
                   photo={imgSrc(x.product_image)}
                   name="Product photo"
-                  area={photoAreaFor(base, 'front')}
-                  design={photoDesign(front)}
+                  pid={base}
+                  sleeve={x.sleeve}
+                  design={{ ...flatDesign(front), mode: front.method }}
                 />
               ) : (
                 <Flat

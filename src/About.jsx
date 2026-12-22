@@ -68,16 +68,6 @@ export default function About() {
   }, []);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((entry) => entry.isIntersecting && entry.target.classList.add('in')),
-      { threshold: 0.12 }
-    );
-    document.querySelectorAll('.about .rv').forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
     api
       .products()
       .then((products) =>
@@ -94,14 +84,7 @@ export default function About() {
   return (
     <main className="about">
       <section className="wrap about-hero rv">
-        <p className="eyebrow">About Threadwork</p>
-        <h1 className="about-title">
-          {'Made to wear your point of view.'.split(' ').map((word, index) => (
-            <span className="w" key={word + index}>
-              <span style={{ animationDelay: index * 110 + 'ms' }}>{word}&nbsp;</span>
-            </span>
-          ))}
-        </h1>
+        <h1 className="about-title">Made to wear your point of view.</h1>
         <p className="about-lead">
           Pick a piece, place your own art, and preview your design before ordering.
         </p>
@@ -112,16 +95,12 @@ export default function About() {
 
       <section className="wrap sec about-story rv">
         <div>
-          <p className="eyebrow">Our story</p>
           <h2>An idea you can wear.</h2>
           <p>
             Threadwork is a custom apparel studio where you can choose a garment, place your art,
             and select print or embroidery.
           </p>
-          <p className="about-placeholder">
-            We bring thoughtful design tools and considered finishes together, so every piece starts
-            with your idea and ends with something made to feel like yours.
-          </p>
+          <p className="about-placeholder">[Your story here — share what inspired Threadwork.]</p>
         </div>
         <div className="about-product box">
           <div className="row c" role="group" aria-label="Product photo side">
@@ -167,7 +146,6 @@ export default function About() {
       </section>
 
       <section className="wrap sec about-values rv">
-        <p className="eyebrow">What we stand for</p>
         <h2>Make it yours, your way.</h2>
         <div className="cols">
           {VALUES.map(([icon, title, copy]) => (
@@ -181,7 +159,6 @@ export default function About() {
       </section>
 
       <section className="wrap sec about-steps rv">
-        <p className="eyebrow">How we work</p>
         <h2>From idea to order.</h2>
         <div className="cols">
           {STEPS.map(([title, copy], index) => (
@@ -196,7 +173,6 @@ export default function About() {
 
       <section className="wrap sec about-cta rv">
         <div>
-          <p className="eyebrow">Your idea, your piece</p>
           <h2>Ready to make yours?</h2>
         </div>
         <div className="row">

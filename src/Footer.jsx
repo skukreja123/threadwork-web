@@ -8,9 +8,6 @@ export default function Footer() {
         <div className="foot-main">
           <div className="foot-brand">
             <Link to="/" className="logo">
-              <span className="logo-mark" aria-hidden="true">
-                TW
-              </span>
               thread<i>work</i>
             </Link>
             <p>Choose a piece, place your art, and preview it before you order.</p>

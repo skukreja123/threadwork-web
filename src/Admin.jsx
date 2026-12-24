@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Flat from './Flat';
+import ProductionSheet from './ProductionSheet';
 import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoStage';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
@@ -40,12 +41,14 @@ const guessBase = (n) => {
 };
 
 function Orders() {
-  const [o, e, run] = useLoad(api.admin.orders);
+  const [o, e, run] = useLoad(api.admin.orders),
+    [sheet, setSheet] = useState(null); // the order whose production sheet is open
   if (e) return <p className="err">{e}</p>;
   if (!o) return <p>Loading…</p>;
   if (!o.length) return <div className="box">No orders yet.</div>;
   return (
     <div className="orders">
+      {sheet && <ProductionSheet order={sheet} onClose={() => setSheet(null)} />}
       {o.map((x) => {
         // a side can carry several pictures, bottom to top
         const fronts = x.designs.filter((d) => d.side === 'front'),
@@ -119,6 +122,9 @@ function Orders() {
               <p>
                 <b>Rs. {x.total.toLocaleString()}</b>
               </p>
+              <button className="btn ghost sm" onClick={() => setSheet(x)}>
+                Production sheet
+              </button>
               <select
                 aria-label="Status"
                 value={x.status}

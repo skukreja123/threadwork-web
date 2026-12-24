@@ -225,3 +225,6 @@ export const sizeLabel = (sizes) => {
   return used.length === 1 ? used[0] : used.map((k) => k + ':' + sizes[k]).join(', ');
 };
 export const pieces = (sizes) => SIZES.reduce((n, k) => n + (sizes[k] || 0), 0);
+
+/** Garment units to centimetres: a size M body is about 190 units, or 52 cm, across. */
+export const CM_PER_UNIT = 0.27;

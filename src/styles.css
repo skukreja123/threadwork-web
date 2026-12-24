@@ -2209,3 +2209,114 @@ html:has(.studio) {
   margin: 8px 0 0;
   font-weight: 500;
 }
+
+/* ---------- production sheet ---------- */
+.sheet-back {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: auto;
+  padding: 24px 16px;
+  background: rgba(20, 25, 67, 0.62);
+}
+.sheet {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--graphite);
+}
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-start;
+  border-bottom: 2px solid var(--graphite);
+  padding-bottom: 14px;
+}
+.sheet-head h2 {
+  margin: 0 0 6px;
+}
+.sheet-head p {
+  margin: 0;
+  line-height: 1.5;
+}
+.sheet-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.sheet-side {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 22px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--seam);
+  break-inside: avoid;
+}
+.sheet-draw svg {
+  width: 100%;
+  height: auto;
+}
+.sheet-draw .cap {
+  display: block;
+  text-align: center;
+  font-weight: 600;
+}
+.sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.sheet th,
+.sheet td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--seam);
+  vertical-align: middle;
+}
+.sheet thead th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--stone);
+}
+.sheet td img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  background: repeating-conic-gradient(#eceef3 0 25%, #fff 0 50%) 0 0 / 10px 10px;
+  border-radius: 6px;
+}
+@media (max-width: 700px) {
+  .sheet-side {
+    grid-template-columns: 1fr;
+  }
+}
+/* printing: only the sheet, on white paper */
+@media print {
+  body.printing-sheet > * {
+    visibility: hidden;
+  }
+  body.printing-sheet .sheet-back,
+  body.printing-sheet .sheet-back * {
+    visibility: visible;
+  }
+  body.printing-sheet .sheet-back {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 0;
+    background: none;
+    overflow: visible;
+  }
+  .sheet {
+    max-width: none;
+    padding: 0;
+  }
+  .sheet-actions,
+  .sheet .btn,
+  .sheet .textbtn {
+    display: none !important;
+  }
+}

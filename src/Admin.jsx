@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Flat from './Flat';
 import ProductionSheet from './ProductionSheet';
@@ -6,6 +6,8 @@ import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoSt
 import { api, imgSrc } from './api';
 import { SLEEVE_NAMES } from './shapes';
 import { useAuth } from './auth';
+import AdminOverview, { StatusPill } from './AdminOverview';
+import { STATUS_INFO, STATUS_ORDER, rs } from './adminStats';
 function useLoad(fn) {
   const [d, setD] = useState(null),
     [e, setE] = useState('');
@@ -41,16 +43,74 @@ const guessBase = (n) => {
             : '';
 };
 
-function Orders() {
-  const [o, e, run] = useLoad(api.admin.orders),
-    [sheet, setSheet] = useState(null); // the order whose production sheet is open
-  if (e) return <p className="err">{e}</p>;
-  if (!o) return <p>Loading…</p>;
-  if (!o.length) return <div className="box">No orders yet.</div>;
+function Orders({ o, run, filter, setFilter }) {
+  const [sheet, setSheet] = useState(null), // the order whose production sheet is open
+    { status, q } = filter;
+  const counts = useMemo(() => {
+    const c = { all: o.length };
+    for (const k of STATUS_ORDER) c[k] = o.filter((x) => x.status === k).length;
+    return c;
+  }, [o]);
+  const needle = q.trim().toLowerCase(),
+    shown = o
+      .filter((x) => status === 'all' || x.status === status)
+      .filter(
+        (x) =>
+          !needle ||
+          [x.code, x.customer.name, x.customer.phone, x.product_name]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle)
+      )
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  if (!o.length)
+    return (
+      <div className="apanel empty">
+        <h3>No orders yet</h3>
+        <p className="mu">Orders appear here as soon as a customer places one in the studio.</p>
+      </div>
+    );
   return (
     <div className="orders">
+      <header className="atop">
+        <div>
+          <h2>Orders</h2>
+          <p className="mu">
+            {shown.length} of {o.length} shown, newest first
+          </p>
+        </div>
+        <label className="search">
+          <span className="sr">Search orders</span>
+          <input
+            type="search"
+            placeholder="Search by order, name, phone or product"
+            value={q}
+            onChange={(ev) => setFilter({ status, q: ev.target.value })}
+          />
+        </label>
+      </header>
+      <div className="filters" role="group" aria-label="Show orders">
+        {['all', ...STATUS_ORDER].map((k) => (
+          <button
+            key={k}
+            type="button"
+            className={status === k ? 'on' : ''}
+            aria-pressed={status === k}
+            onClick={() => setFilter({ status: k, q })}
+          >
+            {k !== 'all' && <i style={{ background: STATUS_INFO[k].color }} aria-hidden="true" />}
+            {k === 'all' ? 'All' : STATUS_INFO[k].label}
+            <b>{counts[k]}</b>
+          </button>
+        ))}
+      </div>
       {sheet && <ProductionSheet order={sheet} onClose={() => setSheet(null)} />}
-      {o.map((x) => {
+      {!shown.length && (
+        <div className="apanel empty">
+          <p className="mu">No orders match. Clear the search or pick another status.</p>
+        </div>
+      )}
+      {shown.map((x) => {
         // a side can carry several pictures, bottom to top
         const fronts = x.designs.filter((d) => d.side === 'front'),
           backs = x.designs.filter((d) => d.side === 'back'),
@@ -69,7 +129,21 @@ function Orders() {
           };
         const photo = front && x.product_image && front.photo_x != null;
         return (
-          <article key={x.id} className="order box">
+          <article key={x.id} className="order">
+            <header className="ohead">
+              <h3>{x.code}</h3>
+              <StatusPill status={x.status} />
+              <span className="mu">
+                {new Date(x.created_at).toLocaleString('en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+              <b className="ototal">{rs(x.total)}</b>
+            </header>
             <div className="prev">
               {photo ? (
                 <PhotoStage
@@ -111,34 +185,44 @@ function Orders() {
                 </div>
               ))}
             </div>
-            <div>
-              <h3>{x.code}</h3>
-              <p>
-                {x.product_name}, {(SLEEVE_NAMES[x.sleeve] || x.sleeve).toLowerCase()}, size{' '}
-                {x.size}, qty {x.qty}
-                <br />
-                {x.customer.name}, {x.customer.phone}
-                <br />
-                {x.customer.address}
-              </p>
-              <p>
-                <b>Rs. {x.total.toLocaleString()}</b>
-              </p>
-              <button className="btn ghost sm" onClick={() => setSheet(x)}>
-                Production sheet
-              </button>
-              <select
-                aria-label="Status"
-                value={x.status}
-                onChange={async (ev) => {
-                  await api.admin.status(x.id, ev.target.value);
-                  run();
-                }}
-              >
-                {STATUS.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+            <div className="odetail">
+              <dl>
+                <dt>Product</dt>
+                <dd>
+                  {x.product_name}, {(SLEEVE_NAMES[x.sleeve] || x.sleeve).toLowerCase()}
+                </dd>
+                <dt>Sizes</dt>
+                <dd>
+                  {x.size}, {x.qty} piece{x.qty === 1 ? '' : 's'}
+                </dd>
+                <dt>Customer</dt>
+                <dd>
+                  {x.customer.name}, <a href={'tel:' + x.customer.phone}>{x.customer.phone}</a>
+                </dd>
+                <dt>Deliver to</dt>
+                <dd>{x.customer.address}</dd>
+              </dl>
+              <div className="oacts">
+                <label>
+                  <span className="sr">Status of {x.code}</span>
+                  <select
+                    value={x.status}
+                    onChange={async (ev) => {
+                      await api.admin.status(x.id, ev.target.value);
+                      run();
+                    }}
+                  >
+                    {STATUS.map((s) => (
+                      <option key={s} value={s}>
+                        {STATUS_INFO[s].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn ghost sm" onClick={() => setSheet(x)}>
+                  Production sheet
+                </button>
+              </div>
             </div>
           </article>
         );
@@ -547,23 +631,87 @@ export default function Admin() {
         </div>
       </div>
     );
-  const tabs = user.role === 'admin' ? ['orders', 'products', 'users', 'messages'] : ['orders'];
+  return <Portal user={user} />;
+}
+
+const TABS = [
+  ['overview', 'Overview'],
+  ['orders', 'Orders'],
+  ['products', 'Products', true],
+  ['users', 'Customers and staff', true],
+  ['messages', 'Messages', true],
+];
+/** The staff workbench: a rail on the left, the chosen page on the right. Staff see the overview and orders. */
+function Portal({ user }) {
+  const [tab, setTab] = useState('overview'),
+    [o, e, run] = useLoad(api.admin.orders),
+    [filter, setFilter] = useState({ status: 'all', q: '' });
+  const tabs = TABS.filter((t) => !t[2] || user.role === 'admin'),
+    waiting = o ? o.filter((x) => x.status === 'new').length : 0;
+  const openOrders = (status, q = '') => {
+    setFilter({ status, q });
+    setTab('orders');
+    window.scrollTo(0, 0);
+  };
   return (
-    <div className="wrap pad">
-      <h2>
-        Admin portal <span className="mu">({user.role})</span>
-      </h2>
-      <div className="row" style={{ margin: '12px 0 18px' }}>
-        {tabs.map((t) => (
-          <button key={t} className={'chip' + (tab === t ? ' on' : '')} onClick={() => setTab(t)}>
-            {t[0].toUpperCase() + t.slice(1)}
-          </button>
-        ))}
-      </div>
-      {tab === 'orders' && <Orders />}
-      {tab === 'products' && <Products />}
-      {tab === 'users' && <Users me={user} />}
-      {tab === 'messages' && <Messages />}
+    <div className="admin">
+      <aside className="arail">
+        <p className="abrand">Workshop</p>
+        <nav aria-label="Admin">
+          {tabs.map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              className={tab === k ? 'on' : ''}
+              aria-current={tab === k ? 'page' : undefined}
+              onClick={() => setTab(k)}
+            >
+              {l}
+              {k === 'orders' && waiting > 0 && <b aria-label={waiting + ' new'}>{waiting}</b>}
+            </button>
+          ))}
+        </nav>
+        <p className="awho">
+          {user.name}
+          <span>{user.role === 'admin' ? 'Admin' : 'Staff'}</span>
+        </p>
+      </aside>
+      <main className="amain">
+        {(tab === 'overview' || tab === 'orders') &&
+          (e ? (
+            <p className="err">Orders could not be loaded: {e}</p>
+          ) : !o ? (
+            <p className="mu">Loading orders…</p>
+          ) : tab === 'overview' ? (
+            <AdminOverview orders={o} onOpenOrders={openOrders} />
+          ) : (
+            <Orders o={o} run={run} filter={filter} setFilter={setFilter} />
+          ))}
+        {tab === 'products' && (
+          <>
+            <header className="atop">
+              <h2>Products</h2>
+            </header>
+            <Products />
+          </>
+        )}
+        {tab === 'users' && (
+          <>
+            <header className="atop">
+              <h2>Customers and staff</h2>
+            </header>
+            <Users me={user} />
+          </>
+        )}
+        {tab === 'messages' && (
+          <>
+            <header className="atop">
+              <h2>Messages</h2>
+            </header>
+            <Messages />
+          </>
+        )}
+      </main>
     </div>
   );
 }

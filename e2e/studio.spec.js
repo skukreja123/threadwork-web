@@ -132,3 +132,27 @@ test('without 3D, the studio still works with a flat preview', async ({ page }) 
   await expect(page.locator('.layer')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Continue to delivery' })).toBeEnabled();
 });
+
+test('the admin overview shows the figures, the chart and the orders behind them', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem('tw-user', JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' }));
+  });
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Money earned, last 30 days/ })).toBeVisible();
+  // the chart can be read as a table too
+  await page.getByRole('button', { name: 'Show as a table' }).click();
+  await expect(page.locator('.apanel.wide tbody tr')).toHaveCount(30);
+  await page.getByRole('button', { name: '90 days' }).click();
+  await expect(page.getByRole('button', { name: 'Show the chart' })).toBeVisible();
+  // the pipeline opens the matching orders
+  await page.locator('.pipelist button', { hasText: 'Delivered' }).click();
+  await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Delivered/ })).toHaveAttribute('aria-pressed', 'true');
+  const n = await page.locator('article.order').count();
+  expect(n).toBeGreaterThan(0);
+  await page.getByPlaceholder('Search by order, name, phone or product').fill('SK-001000');
+  await page.getByRole('button', { name: /^All/ }).click();
+  await expect(page.locator('article.order')).toHaveCount(1);
+});

@@ -2003,3 +2003,15 @@ td {
   margin-top: 4px;
   color: inherit;
 }
+
+/* ---------- undo and redo ---------- */
+.mat-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seg.undo button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

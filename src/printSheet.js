@@ -41,11 +41,14 @@ export function placement(l, img, pid, sleeve, side) {
 }
 
 /**
- * One side's print file: every picture at its real size and real distance from the others, on a transparent
- * background, at PRINT_DPI. Embroidery pictures are left out (they are digitised separately). Returns a canvas.
+ * One side's file for one finish: every picture of that finish at its real size and real distance from the
+ * others, on a transparent background, at PRINT_DPI. For 'print' it goes straight to the printer; for
+ * 'embroidery' it is the artwork the digitiser turns into a stitch file (.DST, .PES). Returns a canvas.
  */
-export function printFile(items) {
-  const prints = items.filter((i) => i.l.mode !== 'embroidery' && i.img);
+export function printFile(items, mode = 'print') {
+  const prints = items.filter(
+    (i) => i.img && (mode === 'embroidery' ? i.l.mode === 'embroidery' : i.l.mode !== 'embroidery')
+  );
   if (!prints.length) return null;
   const k = (CM_PER_UNIT / 2.54) * PRINT_DPI, // pixels per garment unit
     boxes = prints.map(({ l, img }) => ({ l, img, ...designBox(img, l.size) })),

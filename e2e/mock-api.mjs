@@ -13,6 +13,8 @@ const products = [
 let last = null;
 
 // sample orders for the admin pages: about 100 days of trade, made the same way every run
+// a small red square, so the production sheet has a real picture to measure
+const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC';
 let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const names = ['Ayesha Khan', 'Bilal Ahmed', 'Sana Malik', 'Hamza Iqbal', 'Zara Siddiqui', 'Omar Farooq', 'Hira Shah', 'Danish Ali'];
@@ -37,7 +39,7 @@ const adminOrders = Array.from({ length: 150 }, (_, i) => {
     status,
     created_at: new Date(Date.now() - age * 86400000 - Math.floor(rnd() * 80000000)).toISOString(),
     customer: { name: names[i % names.length], phone: '0300' + String(1000000 + i * 7919).slice(0, 7), address: 'House ' + (i + 3) + ', Block 4, Karachi' },
-    designs: [{ id: 'd' + i, side: 'front', zone: 'Center chest', method: emb ? 'embroidery' : 'print', x: 0.5, y: 0.4, size: 0.3, image_url: '/fixtures/none.png' }],
+    designs: [{ id: 'd' + i, side: 'front', zone: 'Center chest', method: emb ? 'embroidery' : 'print', x: 0.5, y: 0.4, size: 0.3, image_url: DOT }],
   };
 });
 

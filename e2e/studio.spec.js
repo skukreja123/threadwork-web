@@ -1,0 +1,102 @@
+import { expect, test } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/*
+  The customer's journey through the shop, end to end: open a product, design it, come back after a refresh,
+  choose sizes and place the order. The stand-in backend checks the order like the real one.
+*/
+const here = path.dirname(fileURLToPath(import.meta.url)),
+  picture = path.join(here, 'fixtures', 'smile.png');
+const signedIn = () => {
+  localStorage.setItem('tw-token', 'test-token');
+  localStorage.setItem('tw-user', JSON.stringify({ id: 'u1', name: 'Test Customer', role: 'customer' }));
+};
+const panel = (page) => page.locator('aside.panel');
+
+test('the 3D garment shows on a device that can run it', async ({ page }) => {
+  // test machines draw 3D in software, which the studio skips for speed: force it on to check the 3D view itself
+  await page.addInitScript(() => localStorage.setItem('tw-3d', 'force'));
+  await page.goto('/design/p-tee');
+  await expect(page.locator('.s3d canvas')).toBeVisible();
+  await expect(page.getByText('3D isn’t available on this device')).toHaveCount(0);
+});
+
+test('the shop lists products and opens the studio', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.locator('button.pcard', { hasText: 'Classic T-shirt' }).click();
+  await expect(page).toHaveURL(/\/design\/p-tee$/);
+  await expect(page.getByRole('heading', { name: 'Classic T-shirt' })).toBeVisible();
+});
+
+test('design, refresh, choose sizes and place an order', async ({ page, request }) => {
+  await page.addInitScript(signedIn);
+  await page.goto('/design/p-tee');
+  await expect(panel(page)).toBeVisible();
+
+  // a picture, then text
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  await expect(page.locator('.layer')).toHaveCount(1);
+  await page.locator('#tx').fill('TEAM 7');
+  await page.locator('.textpanel .btn').click();
+  await expect(page.locator('.layer')).toHaveCount(2);
+
+  // undo takes the text away, redo brings it back
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.layer')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(page.locator('.layer')).toHaveCount(2);
+
+  // print or embroidery, per picture
+  await page.locator('button.fin.emb').click();
+
+  // a refresh keeps the work
+  await page.waitForTimeout(900); // autosave settles half a second after the last change
+  await page.reload();
+  await expect(page.getByText('We brought back your design from last time.')).toBeVisible();
+  await expect(page.locator('.layer')).toHaveCount(2);
+
+  // sizes: two small, one medium
+  await page.getByRole('button', { name: 'Continue to delivery' }).click();
+  await page.getByLabel('Full name').fill('Test Customer');
+  await page.getByLabel('Phone').fill('03001234567');
+  await page.getByLabel('Address').fill('1 Test Street, Karachi');
+  await page.getByRole('button', { name: 'One more S' }).click();
+  await page.getByRole('button', { name: 'One more S' }).click();
+  await expect(page.locator('.pieces')).toContainText('3 pieces');
+
+  await page.getByRole('button', { name: 'Place order' }).click();
+  await expect(page.getByRole('heading', { name: 'Your order is in' })).toBeVisible();
+
+  const order = await (await request.get('http://localhost:4010/__last-order')).json();
+  expect(order.size).toBe('S:2, M:1');
+  expect(order.qty).toBe(3);
+  expect(order.designs).toHaveLength(2);
+  expect(order.designs.map((d) => d.method).sort()).toEqual(['embroidery', 'print']);
+});
+
+test('a small picture made large gets a blurry-print warning', async ({ page }) => {
+  await page.goto('/design/p-tee');
+  // a 600 px picture at the largest size is well under print quality
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  await page.locator('#sz').fill('200');
+  await expect(page.locator('.quality.blurry')).toBeVisible();
+  await page.locator('.quality .textbtn').click();
+  await expect(page.locator('.quality.good')).toBeVisible();
+});
+
+test('without 3D, the studio still works with a flat preview', async ({ page }) => {
+  // act like a device that can't run WebGL
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      return /webgl/.test(kind) ? null : get.call(this, kind, ...rest);
+    };
+  });
+  await page.goto('/design/p-tee');
+  await expect(page.getByText('3D isn’t available on this device')).toBeVisible();
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  await expect(page.locator('.layer')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Continue to delivery' })).toBeEnabled();
+});

@@ -1,11 +1,18 @@
+import { Suspense, lazy } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import Home from './Home';
-import Studio from './Studio';
-import Admin from './Admin';
 import AuthPage from './AuthPage';
 import About from './About';
 import Footer from './Footer';
 import { useAuth } from './auth';
+// the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
+const Studio = lazy(() => import('./Studio'));
+const Admin = lazy(() => import('./Admin'));
+const Loading = () => (
+  <main className="page-loading" aria-busy="true">
+    <p>Loading…</p>
+  </main>
+);
 export const go = (id) => {
   const e = document.getElementById(id);
   if (e) e.scrollIntoView({ behavior: 'smooth' });
@@ -65,8 +72,22 @@ export default function App() {
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/design/:id" element={<Studio />} />
-        <Route path="/admin" element={<Admin />} />
+        <Route
+          path="/design/:id"
+          element={
+            <Suspense fallback={<Loading />}>
+              <Studio />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <Suspense fallback={<Loading />}>
+              <Admin />
+            </Suspense>
+          }
+        />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/about" element={<About />} />

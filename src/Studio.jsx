@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Shirt3D from './Shirt3D';
+import Safe3D, { canWebGL } from './Safe3D';
+import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
-import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './shapes';
+import {
+  CM_PER_UNIT,
+  COLORS,
+  COLOR_NAMES,
+  MAX_PIECES,
+  SIZES,
+  SIZE_CHART,
+  cutBackground,
+  fileToDataUrl,
+  pieces,
+  printQuality,
+  sizeLabel,
+  zonesFor,
+} from './shapes';
 import DesignPicker from './DesignPicker';
+import TextPanel from './TextPanel';
+import { buildMockup, toBlob } from './mockup';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
+import { clearDraft, loadDraft, saveDraft } from './draft';
+import { useHistory } from './history';
 
-const CM_PER_UNIT = 0.27; // a size M body is about 190 garment units, or 52 cm, across
 
 export default function Studio() {
   const { id } = useParams(),
@@ -49,6 +66,33 @@ export default function Studio() {
   return <Inner key={p.id} p={p} user={user} openLogin={openLogin} />;
 }
 
+/** The pixel size of a picture, once it has loaded. */
+function usePixels(src) {
+  const [px, setPx] = useState(null);
+  useEffect(() => {
+    setPx(null);
+    if (!src) return;
+    const im = new Image();
+    im.onload = () => setPx({ src, w: im.naturalWidth, h: im.naturalHeight });
+    im.src = src;
+  }, [src]);
+  return px && px.src === src ? px : null;
+}
+
+export const MAX_LAYERS = 6; // pictures per side
+let seq = 0;
+const newId = () => Date.now().toString(36) + (seq++).toString(36);
+const EMPTY = { front: [], back: [] };
+/** Drafts saved before layers (one design per side) come back as one layer each. */
+const asLayers = (ds) => {
+  const o = {};
+  for (const k of ['front', 'back']) {
+    const v = ds && ds[k];
+    o[k] = !v ? [] : Array.isArray(v) ? v : [{ id: newId(), ...v }];
+  }
+  return o;
+};
+
 const sizeFor = (k) =>
   k.includes('sleeve')
     ? 44
@@ -65,48 +109,167 @@ function Inner({ p, user, openLogin }) {
   const [color, setColor] = useState(COLORS.includes(p.color) ? p.color : COLORS[0]),
     [sleeve, setSleeve] = useState('short'),
     [view, setView] = useState('front'),
-    [main, setMain] = useState('3d');
-  const [designs, setDesigns] = useState({ front: null, back: null }),
+    [main, setMain] = useState('3d'),
+    [no3d, setNo3d] = useState(() => !canWebGL()); // this device can't show 3D: the photo leads
+  const [designs, setDesigns] = useState(EMPTY),
+    [sel, setSel] = useState({ front: null, back: null }), // the layer being edited on each side
     [gallery, setGallery] = useState([]),
     [prompt, setPrompt] = useState(''),
     [msg, setMsg] = useState(''),
     [busy, setBusy] = useState(false);
   const [step, setStep] = useState('design'),
-    [f, setF] = useState({ name: '', phone: '', address: '', size: 'M', qty: 1, note: '' }),
+    [f, setF] = useState({ name: '', phone: '', address: '', sizes: { M: 1 }, note: '' }),
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
   const fits = useRef({});
+  const hist = useHistory(designs, setDesigns);
+
+  // the work in progress is kept in the browser: a refresh or a closed tab brings it back
+  const draftKey = 'studio:' + p.id,
+    [restored, setRestored] = useState(null); // null while looking, then true if a draft came back
+  useEffect(() => {
+    let live = true;
+    loadDraft(draftKey).then((d) => {
+      if (!live) return;
+      const ds = d && (d.v === 1 || d.v === 2) && asLayers(d.designs);
+      if (ds && (ds.front.length || ds.back.length)) {
+        if (COLORS.includes(d.color)) setColor(d.color);
+        if (d.sleeve) setSleeve(d.sleeve);
+        hist.reset(ds);
+        setGallery(d.gallery || []);
+        setF((x) => ({
+          ...x,
+          sizes: d.sizes || (d.size ? { [d.size]: d.qty || 1 } : x.sizes), // older drafts kept one size
+        }));
+        setRestored(true);
+      } else setRestored(false);
+    });
+    return () => (live = false);
+  }, [draftKey]);
+  useEffect(() => {
+    if (restored === null || done) return; // don't overwrite a draft before it has been read, or after the order
+    const t = setTimeout(() => {
+      if (designs.front.length || designs.back.length)
+        saveDraft(draftKey, { v: 2, color, sleeve, designs, gallery, sizes: f.sizes });
+      else clearDraft(draftKey);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [restored, done, draftKey, color, sleeve, designs, gallery, f.sizes]);
+  const startOver = () => {
+    hist.reset(EMPTY);
+    setGallery([]);
+    setRestored(false);
+    clearDraft(draftKey);
+  };
   const sl = hood ? 'full' : sleeve,
     zones = zonesFor(pid, sl, view),
-    cur = designs[view],
+    layers = designs[view],
+    cur = layers.find((l) => l.id === sel[view]) || layers[layers.length - 1] || null,
     photoOf = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl),
     photo = photoOf(view);
   useEffect(() => {
     if (!photo && main === 'photo') setMain('3d');
-  }, [photo, main]);
+    else if (photo && no3d && main !== 'photo') setMain('photo');
+  }, [photo, main, no3d]);
 
   const [pick, setPick] = useState(null); // a photo of a garment to take a design from
-  const put = (patch) => setDesigns((d) => ({ ...d, [view]: { ...d[view], ...patch } }));
-  const add = (src) => {
-    setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 6));
-    const z = zones.find((x) => x.k === 'Center chest' || x.k === 'Upper back') || zones[0];
-    setDesigns((d) =>
-      d[view]
-        ? { ...d, [view]: { ...d[view], src } }
-        : { ...d, [view]: { src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k } }
-    );
+  const pixels = usePixels(cur?.src);
+  /** Changes one layer (the edited one unless named). */
+  const edit = (side, id, patch) =>
+    setDesigns((d) => ({ ...d, [side]: d[side].map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
+  const put = (patch) => cur && edit(view, cur.id, patch);
+  /** A separate action: its own undo step (see useHistory). */
+  const act = (patch) => {
+    hist.checkpoint();
+    put(patch);
   };
-  const snap = (z) => put({ x: z.x, y: z.y, zone: z.k, size: sizeFor(z.k) });
-  const move = (side, x, y) =>
-    setDesigns((d) =>
-      d[side] ? { ...d, [side]: { ...d[side], x, y, zone: 'Custom position' } } : d
-    );
-  const resize = (side, size) =>
-    setDesigns((d) => (d[side] ? { ...d, [side]: { ...d[side], size } } : d));
-  const emb = Object.values(designs).filter((d) => d && d.mode === 'embroidery').length;
+  const full = layers.length >= MAX_LAYERS;
+  /** A new picture goes on as a new layer, at the first placement that's still free. */
+  const add = (src, extra = null) => {
+    if (!extra) setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 8)); // text isn't a picture to reuse
+    if (full) {
+      setMsg(`A side holds up to ${MAX_LAYERS} pictures. Remove one to add another.`);
+      return;
+    }
+    hist.checkpoint();
+    const taken = new Set(layers.map((l) => l.zone)),
+      z =
+        zones.find((x) => (x.k === 'Center chest' || x.k === 'Upper back') && !taken.has(x.k)) ||
+        zones.find((x) => !taken.has(x.k)) ||
+        zones[0],
+      id = newId();
+    setDesigns((d) => ({
+      ...d,
+      [view]: [
+        ...d[view],
+        { id, src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k, ...extra },
+      ],
+    }));
+    setSel((s) => ({ ...s, [view]: id }));
+  };
+  /** A picture from the gallery swaps the edited layer's picture, or goes on as a new layer. */
+  const useGallery = (src) => (cur ? act({ src }) : add(src));
+  const remove = (id) => hist.checkpoint() || setDesigns((d) => ({ ...d, [view]: d[view].filter((l) => l.id !== id) }));
+  const reorder = (id, by) =>
+    hist.checkpoint() ||
+    setDesigns((d) => {
+      const ls = [...d[view]],
+        i = ls.findIndex((l) => l.id === id),
+        j = i + by;
+      if (i < 0 || j < 0 || j >= ls.length) return d;
+      [ls[i], ls[j]] = [ls[j], ls[i]];
+      return { ...d, [view]: ls };
+    });
+  const choose = (side, id) => setSel((s) => ({ ...s, [side]: id }));
+  const snap = (z) => act({ x: z.x, y: z.y, zone: z.k, size: sizeFor(z.k) });
+  const move = (side, x, y, id) => {
+    const l = designs[side].find((q) => q.id === id) || designs[side][designs[side].length - 1];
+    if (l) edit(side, l.id, { x, y, zone: 'Custom position' });
+  };
+  const resize = (side, size, id) => {
+    const l = designs[side].find((q) => q.id === id) || designs[side][designs[side].length - 1];
+    if (l) edit(side, l.id, { size });
+  };
+  const all = [...designs.front, ...designs.back],
+    emb = all.filter((d) => d.mode === 'embroidery').length;
   const unit = p.price + (sl === 'full' && p.sleeves && !hood ? 300 : 0) + 400 * emb,
-    price = unit * f.qty,
-    has = designs.front || designs.back;
+    qty = pieces(f.sizes),
+    price = unit * qty,
+    has = all.length > 0;
+
+  // a picture of the design to keep, or to send to friends before buying
+  const [saving, setSaving] = useState(false),
+    canShare = typeof navigator !== 'undefined' && !!navigator.canShare;
+  const mockup = async (share) => {
+    setSaving(true);
+    try {
+      const c = await buildMockup({
+        name: p.name,
+        pid,
+        sleeve: sl,
+        color,
+        designs,
+        photos: { front: p.imageUrl, back: p.backImageUrl },
+      });
+      const blob = c && (await toBlob(c));
+      if (!blob) throw new Error('Add a picture first.');
+      const file = new File([blob], p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-design.jpg', {
+        type: 'image/jpeg',
+      });
+      if (share && navigator.canShare && navigator.canShare({ files: [file] }))
+        await navigator.share({ files: [file], title: p.name, text: 'My design for the ' + p.name });
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(file);
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') setMsg('The image could not be made. ' + e.message);
+    }
+    setSaving(false);
+  };
 
   const gen = async () => {
     if (!user) return openLogin();
@@ -147,10 +310,9 @@ function Inner({ p, user, openLogin }) {
     try {
       const ds = [];
       for (const s of ['front', 'back']) {
-        const d = designs[s];
-        if (!d) continue;
-        const ft = await fitFor(s),
-          pp = ft && photoPercent(ft, d.x, d.y);
+        const ft = designs[s].length ? await fitFor(s) : null;
+        for (const d of designs[s]) {
+        const pp = ft && photoPercent(ft, d.x, d.y);
         ds.push({
           side: s,
           zone: d.zone,
@@ -162,18 +324,19 @@ function Inner({ p, user, openLogin }) {
           photoX: pp ? pp.px : null,
           photoY: pp ? pp.py : null,
         });
+        }
       }
-      setDone(
-        await api.order({
+      const placed = await api.order({
           productId: p.id,
           color,
           sleeve: sl,
-          size: f.size,
-          qty: f.qty,
+          size: sizeLabel(f.sizes),
+          qty,
           customer: { name: f.name, phone: f.phone, address: f.address, note: f.note },
           designs: ds,
-        })
-      );
+        });
+      clearDraft(draftKey);
+      setDone(placed);
     } catch (e) {
       setErr(e.message);
     }
@@ -202,7 +365,7 @@ function Inner({ p, user, openLogin }) {
           onClick={() => setView(s)}
         >
           {s === 'front' ? 'Front' : 'Back'}
-          {designs[s] && <i className="dot" aria-label="has a design" />}
+          {designs[s].length > 0 && <i className="dot" aria-label="has a design" />}
         </button>
       ))}
     </div>
@@ -215,11 +378,38 @@ function Inner({ p, user, openLogin }) {
             Collection
           </Link>
           <h1>{p.name}</h1>
-          {sideBtns}
+          <div className="mat-tools">
+            <div className="seg undo" role="group" aria-label="Save or share">
+              <button onClick={() => mockup(false)} disabled={!has || saving}>
+                {saving ? 'Making image…' : 'Save image'}
+              </button>
+              {canShare && (
+                <button onClick={() => mockup(true)} disabled={!has || saving}>
+                  Share
+                </button>
+              )}
+            </div>
+            <div className="seg undo" role="group" aria-label="History">
+              <button onClick={hist.undo} disabled={!hist.canUndo} title="Undo (Ctrl+Z)">
+                Undo
+              </button>
+              <button onClick={hist.redo} disabled={!hist.canRedo} title="Redo (Ctrl+Shift+Z)">
+                Redo
+              </button>
+            </div>
+            {sideBtns}
+          </div>
         </div>
         <div className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}>
           <div className="v3d">
-            <Shirt3D
+            <Safe3D
+              fallback={
+                <div className="flat-fallback">
+                  <Flat pid={pid} color={color} sleeve={sl} side={view} design={layers} />
+                  <p>3D isn’t available on this device, so this is a flat preview.</p>
+                </div>
+              }
+              onFail={() => setNo3d(true)}
               pid={pid}
               color={color}
               sleeve={sleeve}
@@ -227,9 +417,10 @@ function Inner({ p, user, openLogin }) {
               designs={designs}
               onDrag={move}
               onResize={resize}
+              onPick={choose}
               onFacing={setView}
             />
-            {main === 'photo' && photo && (
+            {main === 'photo' && photo && !no3d && (
               <button className="swap" onClick={() => setMain('3d')}>
                 Show 3D larger
               </button>
@@ -242,8 +433,9 @@ function Inner({ p, user, openLogin }) {
                 name={p.name + ', ' + view + ' photo'}
                 pid={pid}
                 sleeve={sl}
-                design={cur}
-                onMove={(x, y) => move(view, x, y)}
+                design={layers}
+                onMove={(x, y, id) => move(view, x, y, id)}
+                onPick={(id) => choose(view, id)}
                 onFit={(ft) =>
                   (fits.current[view] = { ...ft, src: colourPhoto(photo, color) || photo })
                 }
@@ -259,17 +451,29 @@ function Inner({ p, user, openLogin }) {
           )}
         </div>
         <p className="mat-hint">
-          {cur
-            ? 'Drag the picture to place it. Scroll over it to resize. Drag the fabric to turn the ' +
-              p.name.toLowerCase() +
-              '.'
-            : 'Drag to turn the ' + p.name.toLowerCase() + '. Add a picture to start.'}
+          {no3d
+            ? cur
+              ? 'Drag the picture on the photo to place it.'
+              : 'Add a picture to start.'
+            : cur
+              ? 'Drag the picture to place it. Scroll over it to resize. Drag the fabric to turn the ' +
+                p.name.toLowerCase() +
+                '.'
+              : 'Drag to turn the ' + p.name.toLowerCase() + '. Add a picture to start.'}
         </p>
       </section>
 
       <aside className="panel">
         {step === 'design' ? (
           <>
+            {restored && (
+              <p className="restored" role="status">
+                We brought back your design from last time.{' '}
+                <button className="textbtn" onClick={startOver}>
+                  Start over
+                </button>
+              </p>
+            )}
             <ol className="steps">
               <li>
                 <h2>Fabric colour</h2>
@@ -307,18 +511,65 @@ function Inner({ p, user, openLogin }) {
                 )}
               </li>
               <li>
-                <h2>Picture for the {view}</h2>
+                <h2>Pictures for the {view}</h2>
+                {layers.length > 0 && (
+                  <div className="layers">
+                    <div className="layer-row" role="group" aria-label={'Pictures on the ' + view}>
+                      {layers.map((l, i) => (
+                        <button
+                          key={l.id}
+                          className={'layer' + (l.id === cur?.id ? ' on' : '')}
+                          aria-pressed={l.id === cur?.id}
+                          aria-label={'Picture ' + (i + 1) + ', ' + l.zone}
+                          onClick={() => choose(view, l.id)}
+                        >
+                          <img src={l.src} alt="" />
+                          <span>{i + 1}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="hint small">
+                      Select a picture to move, resize or change it. Pictures with a higher number sit on top.
+                    </p>
+                    {layers.length > 1 && cur && (
+                      <div className="layer-order">
+                        <button
+                          className="chip"
+                          disabled={layers[layers.length - 1].id === cur.id}
+                          onClick={() => reorder(cur.id, 1)}
+                        >
+                          Bring forward
+                        </button>
+                        <button
+                          className="chip"
+                          disabled={layers[0].id === cur.id}
+                          onClick={() => reorder(cur.id, -1)}
+                        >
+                          Send back
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <label className="drop">
                   <input
                     type="file"
                     accept="image/*"
                     onChange={async (e) => {
                       const fl = e.target.files[0];
-                      if (fl) add(await fileToDataUrl(fl));
+                      if (fl)
+                        try {
+                          setMsg('');
+                          add(await fileToDataUrl(fl));
+                        } catch (er) {
+                          setMsg(er.message);
+                        }
                       e.target.value = '';
                     }}
                   />
-                  <span className="drop-main">Upload a picture</span>
+                  <span className="drop-main">
+                    {layers.length ? 'Add another picture' : 'Upload a picture'}
+                  </span>
                   <span className="drop-sub">PNG with a clear background works best</span>
                 </label>
                 <label className="drop drop-alt">
@@ -327,7 +578,13 @@ function Inner({ p, user, openLogin }) {
                     accept="image/*"
                     onChange={async (e) => {
                       const fl = e.target.files[0];
-                      if (fl) setPick(await fileToDataUrl(fl));
+                      if (fl)
+                        try {
+                          setMsg('');
+                          setPick(await fileToDataUrl(fl));
+                        } catch (er) {
+                          setMsg(er.message);
+                        }
                       e.target.value = '';
                     }}
                   />
@@ -359,6 +616,13 @@ function Inner({ p, user, openLogin }) {
                   </button>
                 </div>
                 {msg && <p className="hint">{msg}</p>}
+                <TextPanel
+                  layer={cur}
+                  fabric={color}
+                  disabled={full}
+                  onAdd={(text, src) => add(src, { kind: 'text', text })}
+                  onChange={(text, src) => put({ src, text })}
+                />
                 {gallery.length > 0 && (
                   <div className="thumbs" role="group" aria-label="Your pictures">
                     {gallery.map((u) => (
@@ -366,17 +630,21 @@ function Inner({ p, user, openLogin }) {
                         key={u}
                         aria-pressed={u === cur?.src}
                         className={u === cur?.src ? 'on' : ''}
-                        onClick={() => add(u)}
+                        onClick={() => useGallery(u)}
                       >
                         <img src={u} alt="One of your pictures" />
                       </button>
                     ))}
                   </div>
                 )}
-                {cur && (
+                {cur && cur.kind !== 'text' && (
                   <button
                     className="textbtn"
-                    onClick={async () => add(await cutBackground(cur.src))}
+                    onClick={async () => {
+                      const out = await cutBackground(cur.src);
+                      setGallery((g) => [out, ...g.filter((x) => x !== out)].slice(0, 8));
+                      act({ src: out });
+                    }}
                   >
                     Remove the background
                   </button>
@@ -410,7 +678,32 @@ function Inner({ p, user, openLogin }) {
                       max="200"
                       value={cur.size}
                       onChange={(e) => put({ size: +e.target.value })}
+                      aria-describedby="quality"
                     />
+                    {pixels &&
+                      cur.mode === 'print' &&
+                      (() => {
+                        const q = printQuality(Math.max(pixels.w, pixels.h), cur.size * CM_PER_UNIT);
+                        if (q.level === 'good') return <p id="quality" className="quality good">Sharp at this size.</p>;
+                        return (
+                          <p id="quality" className={'quality ' + q.level} role="status">
+                            {q.level === 'blurry'
+                              ? 'This picture will look blurry at this size. '
+                              : 'This picture may look a little soft at this size. '}
+                            {q.sharpCm >= 4
+                              ? `It prints sharp up to about ${q.sharpCm} cm, or upload a bigger version.`
+                              : 'Upload a bigger version of it.'}
+                            {q.sharpCm >= 4 && (
+                              <button
+                                className="textbtn"
+                                onClick={() => put({ size: Math.max(30, Math.floor(q.sharpCm / CM_PER_UNIT)) })}
+                              >
+                                Make it {q.sharpCm} cm
+                              </button>
+                            )}
+                          </p>
+                        );
+                      })()}
                   </>
                 ) : (
                   <p className="mu">Add a picture first.</p>
@@ -424,7 +717,7 @@ function Inner({ p, user, openLogin }) {
                       <button
                         className={'fin print' + (cur.mode === 'print' ? ' on' : '')}
                         aria-pressed={cur.mode === 'print'}
-                        onClick={() => put({ mode: 'print' })}
+                        onClick={() => act({ mode: 'print' })}
                       >
                         <b>Print</b>
                         <span>Smooth ink, any picture</span>
@@ -432,17 +725,14 @@ function Inner({ p, user, openLogin }) {
                       <button
                         className={'fin emb' + (cur.mode === 'embroidery' ? ' on' : '')}
                         aria-pressed={cur.mode === 'embroidery'}
-                        onClick={() => put({ mode: 'embroidery' })}
+                        onClick={() => act({ mode: 'embroidery' })}
                       >
                         <b>Embroidery</b>
                         <span>Raised thread, +Rs. 400</span>
                       </button>
                     </div>
-                    <button
-                      className="textbtn danger"
-                      onClick={() => setDesigns((d) => ({ ...d, [view]: null }))}
-                    >
-                      Remove the {view} design
+                    <button className="textbtn danger" onClick={() => remove(cur.id)}>
+                      Remove this picture
                     </button>
                   </>
                 ) : (
@@ -475,26 +765,65 @@ function Inner({ p, user, openLogin }) {
               value={f.address}
               onChange={set('address')}
             />
-            <div className="two">
-              <div>
-                <label htmlFor="s2">Size</label>
-                <select id="s2" value={f.size} onChange={set('size')}>
-                  {['S', 'M', 'L', 'XL', 'XXL'].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="q">Quantity</label>
-                <input
-                  id="q"
-                  type="number"
-                  min="1"
-                  value={f.qty}
-                  onChange={(e) => setF({ ...f, qty: Math.max(1, +e.target.value || 1) })}
-                />
-              </div>
-            </div>
+            <fieldset className="sizes">
+              <legend>Sizes and quantities</legend>
+              <p className="hint small">
+                Order several sizes at once, for a team or a group. Measurements are in cm, taken flat.
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Size</th>
+                    <th scope="col">Chest</th>
+                    <th scope="col">Length</th>
+                    <th scope="col">How many</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SIZES.map((k, i) => {
+                    const n = f.sizes[k] || 0,
+                      m = (SIZE_CHART[pid] || SIZE_CHART.tee)[i],
+                      // v is a number, or a function of the current count (so quick clicks all count)
+                      setN = (v) =>
+                        setF((x) => {
+                          const now = x.sizes[k] || 0,
+                            to = typeof v === 'function' ? v(now) : v,
+                            next = { ...x.sizes, [k]: Math.max(0, Math.min(MAX_PIECES, to)) };
+                          return pieces(next) > MAX_PIECES ? x : { ...x, sizes: next };
+                        });
+                    return (
+                      <tr key={k} className={n ? 'on' : ''}>
+                        <th scope="row">{k}</th>
+                        <td>{m[0]}</td>
+                        <td>{m[1]}</td>
+                        <td>
+                          <div className="stepper">
+                            <button aria-label={'One less ' + k} disabled={!n} onClick={() => setN((c) => c - 1)}>
+                              −
+                            </button>
+                            <input
+                              className="bare"
+                              aria-label={'How many in size ' + k}
+                              inputMode="numeric"
+                              value={n}
+                              onChange={(e) => setN(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))}
+                            />
+                            <button aria-label={'One more ' + k} onClick={() => setN((c) => c + 1)}>
+                              +
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="pieces" aria-live="polite">
+                {qty === 0
+                  ? 'Choose at least one piece.'
+                  : `${qty} piece${qty > 1 ? 's' : ''}, Rs. ${unit.toLocaleString()} each`}
+              </p>
+            </fieldset>
             <label htmlFor="nt">Note for the workshop (optional)</label>
             <input id="nt" value={f.note} onChange={set('note')} />
             {err && <p className="err">{err}</p>}
@@ -503,7 +832,11 @@ function Inner({ p, user, openLogin }) {
                 <span className="mu">Total</span>
                 <b>Rs. {price.toLocaleString()}</b>
               </div>
-              <button className="btn" disabled={!f.name || !f.phone || !f.address} onClick={submit}>
+              <button
+                className="btn"
+                disabled={!f.name || !f.phone || !f.address || !qty}
+                onClick={submit}
+              >
                 {user ? 'Place order' : 'Log in to place order'}
               </button>
             </div>

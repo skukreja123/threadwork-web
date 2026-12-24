@@ -214,6 +214,10 @@ function shapeFor(d) {
   return shapes.get(d);
 }
 
+/** A side's pictures, bottom to top. A side can hold one design object (the home page) or a list of layers. */
+export const layersOf = (v) => (!v ? [] : Array.isArray(v) ? v : [{ id: 'one', ...v }]);
+const layerKey = (l) => [l.id, l.x, l.y, l.size, l.mode, l.src && l.src.length, l.src && l.src.slice(-24)].join('|');
+
 export default function Shirt3D({
   pid,
   color,
@@ -222,7 +226,9 @@ export default function Shirt3D({
   designs,
   onDrag,
   onResize,
+  onPick,
   onFacing,
+  onLost,
   animate = false,
   aspect = 1.1,
 }) {
@@ -230,21 +236,25 @@ export default function Shirt3D({
     S = useRef({}),
     D = useRef({});
   const [imgs, setImgs] = useState({});
-  D.current = { designs, view, onDrag, onResize, onFacing, animate, color, imgs };
-  const fs = designs.front && designs.front.src,
-    bs = designs.back && designs.back.src;
+  D.current = { designs, view, onDrag, onResize, onPick, onFacing, onLost, animate, color, imgs };
+  // pictures by address, loaded once each; the list changes only when a picture is added, swapped or removed
+  const srcs = [...new Set([...layersOf(designs.front), ...layersOf(designs.back)].map((l) => l.src).filter(Boolean))],
+    srcKey = srcs.map((x) => x.length + x.slice(-24)).join(',');
   useEffect(() => {
-    [
-      ['front', fs],
-      ['back', bs],
-    ].forEach(([k, s]) => {
-      if (!s) return setImgs((m) => ({ ...m, [k]: null }));
+    let live = true;
+    setImgs((m) => {
+      const keep = {};
+      srcs.forEach((x) => m[x] && (keep[x] = m[x]));
+      return keep;
+    });
+    srcs.forEach((x) => {
       const im = new Image();
       im.crossOrigin = 'anonymous';
-      im.onload = () => setImgs((m) => ({ ...m, [k]: im }));
-      im.src = s;
+      im.onload = () => live && setImgs((m) => (m[x] ? m : { ...m, [x]: im }));
+      im.src = x;
     });
-  }, [fs, bs]);
+    return () => (live = false);
+  }, [srcKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const sleeveKey = pid === 'hoodie' ? 'full' : sleeve;
 
   useEffect(() => {
@@ -265,6 +275,12 @@ export default function Shirt3D({
     const cv = ren.domElement;
     cv.style.cssText = 'width:100%;height:auto;display:block;touch-action:none;cursor:grab';
     el.appendChild(cv);
+    // the graphics driver can drop the 3D context (low memory, driver reset): hand over to the page's fallback
+    const lost = (e) => {
+      e.preventDefault();
+      D.current.onLost?.();
+    };
+    cv.addEventListener('webglcontextlost', lost);
     const scene = new THREE.Scene(),
       cam = new THREE.PerspectiveCamera(28, 1 / aspect, 0.1, 50);
     cam.position.set(0, 0.05, 13);
@@ -497,6 +513,7 @@ export default function Shirt3D({
       disp: {},
       lift: { front: 0, back: 0 },
       liftT: { front: 0, back: 0 },
+      dragId: null, // the layer being dragged, which lifts off the fabric
       facing: D.current.view,
       dragSide: null,
       needsDraw: true,
@@ -507,9 +524,7 @@ export default function Shirt3D({
       const q = D.current,
         s = S.current,
         side = o.side;
-      let dz = q.designs[side];
-      if (dz && st.disp[side]) dz = { ...dz, ...st.disp[side] };
-      const img = s.imgs && s.imgs[side],
+      const layers = layersOf(q.designs[side]),
         x = o.c.getContext('2d');
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.clearRect(0, 0, TW, TH);
@@ -521,24 +536,31 @@ export default function Shirt3D({
       const y = o.b.getContext('2d');
       y.setTransform(1, 0, 0, 1, 0, 0);
       y.drawImage(o.bumpC, 0, 0);
-      if (dz && img) {
-        const lift = st.lift[side],
+      const embs = o.emb || (o.emb = new Map());
+      layers.forEach((l, li) => {
+        let dz = l;
+        if (li === 0 && st.disp[side]) dz = { ...dz, ...st.disp[side] };
+        const img = s.imgs && s.imgs[l.src];
+        if (!img) return;
+        const lift = l.id === st.dragId ? st.lift[side] : 0,
           { w, h } = designBox(img, dz.size * (1 + 0.035 * lift)),
           x0 = dz.x - w / 2,
           y0 = dz.y - h / 2;
         if (dz.mode === 'embroidery') {
-          const key = img.src + '|' + Math.round(w * TEX);
-          if (!o.emb || o.emb.key !== key) {
+          const key = img.src.length + img.src.slice(-24) + '|' + Math.round(w * TEX);
+          if (!embs.has(key)) {
             const e = embroider(img, w * TEX, h * TEX);
-            o.emb = { key, e, r: embroideryRelief(e) };
+            if (embs.size > 16) embs.clear();
+            embs.set(key, { e, r: embroideryRelief(e) });
           }
+          const em = embs.get(key);
           x.save();
           x.shadowColor = `rgba(0,0,0,${0.45 + 0.15 * lift})`;
           x.shadowBlur = (2.5 + 8 * lift) * TEX;
           x.shadowOffsetY = (1 + 3 * lift) * TEX;
-          x.drawImage(o.emb.e, x0, y0, w, h);
+          x.drawImage(em.e, x0, y0, w, h);
           x.restore();
-          y.drawImage(o.emb.r, x0 * TEX, y0 * TEX, w * TEX, h * TEX);
+          y.drawImage(em.r, x0 * TEX, y0 * TEX, w * TEX, h * TEX);
         } else {
           x.save();
           if (lift > 0.01) {
@@ -556,7 +578,7 @@ export default function Shirt3D({
           y.drawImage(img, x0 * TEX, y0 * TEX, w * TEX, h * TEX);
           y.restore();
         }
-      }
+      });
       x.globalCompositeOperation = 'multiply';
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.drawImage(o.shadeC, 0, 0);
@@ -616,13 +638,19 @@ export default function Shirt3D({
         y: (1 - h.uv.y) * 440,
       };
     };
+    /** The top layer under the pointer, if any. */
     const overDesign = (hh) => {
-      const q = D.current,
-        dz = hh && q.designs[hh.side],
-        img = hh && S.current.imgs && S.current.imgs[hh.side];
-      if (!dz || !img || hh.side !== st.facing || !q.onDrag) return false;
-      const { w, h } = designBox(img, dz.size);
-      return Math.abs(hh.x - dz.x) < w / 2 + 4 && Math.abs(hh.y - dz.y) < h / 2 + 4;
+      const q = D.current;
+      if (!hh || hh.side !== st.facing || !q.onDrag) return null;
+      const ls = layersOf(q.designs[hh.side]);
+      for (let i = ls.length - 1; i >= 0; i--) {
+        const dz = ls[i],
+          img = S.current.imgs && S.current.imgs[dz.src];
+        if (!img) continue;
+        const { w, h } = designBox(img, dz.size);
+        if (Math.abs(hh.x - dz.x) < w / 2 + 4 && Math.abs(hh.y - dz.y) < h / 2 + 4) return dz;
+      }
+      return null;
     };
     cv.onpointerdown = (e) => {
       const hh = hit(e);
@@ -630,12 +658,14 @@ export default function Shirt3D({
       st.user = true;
       st.lx = e.clientX;
       st.vel = 0;
-      if (overDesign(hh)) {
-        const dz = D.current.designs[hh.side];
+      const dz = overDesign(hh);
+      if (dz) {
         st.mode = 'move';
         st.dragSide = hh.side;
+        st.dragId = dz.id;
         st.off = { x: dz.x - hh.x, y: dz.y - hh.y };
         st.liftT[hh.side] = 1;
+        if (D.current.onPick) D.current.onPick(hh.side, dz.id);
       }
       try {
         cv.setPointerCapture(e.pointerId);
@@ -650,7 +680,8 @@ export default function Shirt3D({
           q.onDrag(
             st.dragSide,
             Math.max(8, Math.min(392, hh.x + st.off.x)),
-            Math.max(8, Math.min(432, hh.y + st.off.y))
+            Math.max(8, Math.min(432, hh.y + st.off.y)),
+            st.dragId
           );
       } else if (st.mode === 'rot') {
         st.vel = (e.clientX - st.lx) * 0.011;
@@ -661,15 +692,16 @@ export default function Shirt3D({
     cv.onpointerup = cv.onpointercancel = () => {
       if (st.dragSide) st.liftT[st.dragSide] = 0;
       st.mode = st.dragSide = null;
+      // the lift settles back next frame; keep dragId until then so the shadow fades on the right layer
       cv.style.cursor = 'grab';
     };
     cv.onwheel = (e) => {
       const q = D.current,
         hh = hit(e);
-      if (!q.onResize || !overDesign(hh)) return;
+      const dz = q.onResize && overDesign(hh);
+      if (!dz) return;
       e.preventDefault();
-      const dz = q.designs[hh.side];
-      q.onResize(hh.side, Math.max(30, Math.min(200, dz.size - Math.sign(e.deltaY) * 6)));
+      q.onResize(hh.side, Math.max(30, Math.min(200, dz.size - Math.sign(e.deltaY) * 6)), dz.id);
     };
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
@@ -706,7 +738,7 @@ export default function Shirt3D({
       if (q.animate) {
         let moved = false;
         ['front', 'back'].forEach((side) => {
-          const dz = q.designs[side];
+          const dz = layersOf(q.designs[side])[0];
           if (!dz) return;
           const c = st.disp[side] || (st.disp[side] = { x: dz.x, y: dz.y, size: dz.size });
           ['x', 'y', 'size'].forEach((kk) => {
@@ -731,6 +763,7 @@ export default function Shirt3D({
     tick();
     return () => {
       cancelAnimationFrame(raf);
+      cv.removeEventListener('webglcontextlost', lost);
       ro.disconnect();
       ren.dispose();
       [geoF, geoB].forEach((g) => g.dispose());
@@ -767,9 +800,9 @@ export default function Shirt3D({
     if (full) s.recolor(color);
     const keys = {};
     ['front', 'back'].forEach((k) => {
-      if (!designs[k] || !animate) delete s.st.disp[k];
-      const d = designs[k];
-      keys[k] = d ? [d.x, d.y, d.size, d.mode, d.src && d.src.length].join('|') : '';
+      const ls = layersOf(designs[k]);
+      if (!ls.length || !animate) delete s.st.disp[k];
+      keys[k] = ls.map(layerKey).join(';');
       if (full || keys[k] !== s.keys[k]) s.repaint(k);
     });
     s.keys = keys;
@@ -779,14 +812,8 @@ export default function Shirt3D({
     aspect,
     color,
     imgs,
-    designs.front && designs.front.x,
-    designs.front && designs.front.y,
-    designs.front && designs.front.size,
-    designs.front && designs.front.mode,
-    designs.back && designs.back.x,
-    designs.back && designs.back.y,
-    designs.back && designs.back.size,
-    designs.back && designs.back.mode,
+    layersOf(designs.front).map(layerKey).join(';'),
+    layersOf(designs.back).map(layerKey).join(';'),
   ]);
   return <div ref={host} className="s3d" />;
 }

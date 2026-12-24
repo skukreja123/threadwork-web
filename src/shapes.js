@@ -50,23 +50,48 @@ export function isLight(hex) {
   return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 150;
 }
 
+/**
+ * Reads an uploaded picture, keeping enough pixels to print sharp: 2400 px on the longest side is about 30 cm at
+ * 200 dots per inch. Pictures with see-through parts stay PNG; photos without any become JPEG, a fraction of the size.
+ */
+export const MAX_PICTURE_PX = 2400;
 export function fileToDataUrl(file) {
-  return new Promise((res) => {
+  return new Promise((res, rej) => {
     const r = new FileReader();
+    r.onerror = () => rej(new Error('This file could not be read.'));
     r.onload = () => {
       const im = new Image();
+      im.onerror = () => rej(new Error('This file isn’t a picture we can open. Try a JPG or PNG.'));
       im.onload = () => {
-        const m = Math.min(1, 1200 / Math.max(im.width, im.height)); // enough pixels to stay sharp on the 3D texture
+        const m = Math.min(1, MAX_PICTURE_PX / Math.max(im.width, im.height));
         const c = document.createElement('canvas');
-        c.width = im.width * m;
-        c.height = im.height * m;
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        res(c.toDataURL('image/png'));
+        c.width = Math.max(1, Math.round(im.width * m));
+        c.height = Math.max(1, Math.round(im.height * m));
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(im, 0, 0, c.width, c.height);
+        const a = g.getImageData(0, 0, c.width, c.height).data;
+        let clear = false;
+        for (let i = 3; i < a.length; i += 4 * 7)
+          if (a[i] < 250) {
+            clear = true;
+            break;
+          }
+        res(clear ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92));
       };
       im.src = r.result;
     };
     r.readAsDataURL(file);
   });
+}
+
+/**
+ * How sharp a picture prints at a size on the garment. Print shops aim for 150 dots per inch or more; below about
+ * 100 the dots show.
+ */
+export function printQuality(px, cm) {
+  const dpi = px / (cm / 2.54),
+    sharpCm = Math.floor((px / 150) * 2.54);
+  return { dpi: Math.round(dpi), level: dpi >= 150 ? 'good' : dpi >= 100 ? 'soft' : 'blurry', sharpCm };
 }
 
 // colours customers can choose; the product photo is dyed to match, so keep to colours that dye cleanly
@@ -180,3 +205,26 @@ export function cutBackground(src) {
 }
 /** Old name, kept so nothing that still calls it breaks. */
 export const removeWhite = cutBackground;
+
+/**
+ * Sizes and approximate garment measurements in cm, measured flat: chest from armpit to armpit, and length from
+ * the highest point of the shoulder to the hem. Replace with your supplier's exact numbers.
+ */
+export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+export const SIZE_CHART = {
+  tee: [[48, 69], [51, 72], [54, 74], [57, 76], [60, 78]],
+  polo: [[49, 70], [52, 72], [55, 74], [58, 76], [61, 78]],
+  drop: [[56, 70], [59, 72], [62, 74], [65, 76], [68, 78]],
+  hoodie: [[53, 68], [56, 70], [59, 72], [62, 74], [65, 76]],
+  wtop: [[44, 60], [47, 62], [50, 64], [53, 66], [56, 68]],
+};
+export const MAX_PIECES = 500;
+/** How the size mix is written on the order: one size alone ("M"), or each size with its count ("S:2, M:5"). */
+export const sizeLabel = (sizes) => {
+  const used = SIZES.filter((k) => sizes[k] > 0);
+  return used.length === 1 ? used[0] : used.map((k) => k + ':' + sizes[k]).join(', ');
+};
+export const pieces = (sizes) => SIZES.reduce((n, k) => n + (sizes[k] || 0), 0);
+
+/** Garment units to centimetres: a size M body is about 190 units, or 52 cm, across. */
+export const CM_PER_UNIT = 0.27;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Flat from './Flat';
+import ProductionSheet from './ProductionSheet';
 import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoStage';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
@@ -40,20 +41,26 @@ const guessBase = (n) => {
 };
 
 function Orders() {
-  const [o, e, run] = useLoad(api.admin.orders);
+  const [o, e, run] = useLoad(api.admin.orders),
+    [sheet, setSheet] = useState(null); // the order whose production sheet is open
   if (e) return <p className="err">{e}</p>;
   if (!o) return <p>Loading…</p>;
   if (!o.length) return <div className="box">No orders yet.</div>;
   return (
     <div className="orders">
+      {sheet && <ProductionSheet order={sheet} onClose={() => setSheet(null)} />}
       {o.map((x) => {
-        const front = x.designs.find((d) => d.side === 'front'),
-          back = x.designs.find((d) => d.side === 'back'),
+        // a side can carry several pictures, bottom to top
+        const fronts = x.designs.filter((d) => d.side === 'front'),
+          backs = x.designs.filter((d) => d.side === 'back'),
+          front = fronts[0],
           base = x.product_base || 'tee';
         const normalized = (d) =>
           d && Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.size)) <= 1;
         const flatDesign = (d) =>
           d && {
+            id: d.id,
+            mode: d.method,
             src: imgSrc(d.image_url),
             x: normalized(d) ? d.x * 400 : d.x,
             y: normalized(d) ? d.y * 440 : d.y,
@@ -70,7 +77,7 @@ function Orders() {
                   pid={base}
                   sleeve={x.sleeve}
                   color={x.color}
-                  design={{ ...flatDesign(front), mode: front.method }}
+                  design={fronts.map(flatDesign)}
                 />
               ) : (
                 <Flat
@@ -78,7 +85,7 @@ function Orders() {
                   color={x.color}
                   sleeve={x.sleeve}
                   side="front"
-                  design={flatDesign(front)}
+                  design={fronts.map(flatDesign)}
                 />
               )}
               <span className="cap">Front{photo ? ' (on the product photo)' : ''}</span>
@@ -89,7 +96,7 @@ function Orders() {
                 color={x.color}
                 sleeve={x.sleeve}
                 side="back"
-                design={flatDesign(back)}
+                design={backs.map(flatDesign)}
               />
               <span className="cap">Back</span>
             </div>
@@ -115,6 +122,9 @@ function Orders() {
               <p>
                 <b>Rs. {x.total.toLocaleString()}</b>
               </p>
+              <button className="btn ghost sm" onClick={() => setSheet(x)}>
+                Production sheet
+              </button>
               <select
                 aria-label="Status"
                 value={x.status}

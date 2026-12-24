@@ -1931,3 +1931,16 @@ td {
   margin: 0 0 4px;
   font-size: clamp(1.5rem, 3vw, 2.1rem);
 }
+
+/* ---------- while a page's code loads ---------- */
+.page-loading {
+  min-height: 60vh;
+  display: grid;
+  place-items: center;
+  color: var(--stone);
+}
+.hero-flat {
+  width: min(100%, 420px);
+  margin: auto;
+  display: block;
+}

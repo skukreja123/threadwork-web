@@ -1,0 +1,8 @@
+# installed packages and build output: made by `npm install` and `npm run build`, never committed
+node_modules/
+dist/
+# local settings
+.env
+.env.local
+*.log
+.DS_Store

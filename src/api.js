@@ -1,6 +1,7 @@
 const ORIGIN = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 const BASE = ORIGIN + '/api';
-export const imgSrc = (u) => (u ? (u.startsWith('http') ? u : ORIGIN + u) : null);
+// pictures on the API server come as /uploads/...; full addresses and in-browser pictures (data:, blob:) are used as they are
+export const imgSrc = (u) => (u ? (/^(https?:|data:|blob:)/.test(u) ? u : ORIGIN + u) : null);
 let token = localStorage.getItem('tw-token');
 export const getUser = () => {
   try {

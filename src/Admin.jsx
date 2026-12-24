@@ -54,7 +54,7 @@ function Orders() {
           d && Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.size)) <= 1;
         const flatDesign = (d) =>
           d && {
-            src: d.image_url,
+            src: imgSrc(d.image_url),
             x: normalized(d) ? d.x * 400 : d.x,
             y: normalized(d) ? d.y * 440 : d.y,
             size: normalized(d) ? d.size * 400 : d.size,
@@ -96,7 +96,7 @@ function Orders() {
             <div className="prev">
               {x.designs.map((d) => (
                 <div key={d.id}>
-                  <img className="dz" src={d.image_url} alt={d.side + ' design'} />
+                  <img className="dz" src={imgSrc(d.image_url)} alt={d.side + ' design'} />
                   <span className="cap">
                     {d.side} design · {d.zone} · {d.method}
                   </span>

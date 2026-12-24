@@ -73,9 +73,21 @@ test('design, refresh, choose sizes and place an order', async ({ page, request 
 
   // sizes: two small, one medium
   await page.getByRole('button', { name: 'Continue to delivery' }).click();
+  await expect(page).toHaveURL(/step=delivery/);
+  await expect(page.getByRole('heading', { name: 'Delivery', level: 1 })).toBeVisible();
+  // the delivery page checks the details before sending
+  await page.getByRole('button', { name: 'Place order' }).click();
+  await expect(page.getByText('Enter a phone number, so the courier can reach you.')).toBeVisible();
+  // the browser's Back returns to the design, and Continue comes back
+  await page.goBack();
+  await expect(page.locator('.layer')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Continue to delivery' }).click();
   await page.getByLabel('Full name').fill('Test Customer');
-  await page.getByLabel('Phone').fill('03001234567');
-  await page.getByLabel('Address').fill('1 Test Street, Karachi');
+  await page.getByLabel('Mobile number').fill('12345');
+  await page.getByLabel('Delivery address').click();
+  await expect(page.getByText('Enter a mobile number like 0300 1234567.')).toBeVisible();
+  await page.getByLabel('Mobile number').fill('03001234567');
+  await page.getByLabel('Delivery address').fill('1 Test Street, Karachi');
   await page.getByRole('button', { name: 'One more S' }).click();
   await page.getByRole('button', { name: 'One more S' }).click();
   await expect(page.locator('.pieces')).toContainText('3 pieces');

@@ -247,3 +247,16 @@ test('polos offer small pictures on the collar tips; t-shirts have no collar spo
   await expect(page.getByRole('button', { name: 'Center chest', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Left collar', exact: true })).toHaveCount(0);
 });
+
+test('the ribbed crop tank is sleeveless only, with its spots on the short body', async ({
+  page,
+}) => {
+  await page.goto('/design/p-crop');
+  await expect(page.getByRole('group', { name: 'Sleeves' })).toHaveCount(0);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
+  await expect(page.getByRole('button', { name: 'Center chest', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Left sleeve', exact: true })).toHaveCount(0);
+});

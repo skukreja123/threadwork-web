@@ -8,6 +8,7 @@ const products = [
   { id: 'p-top', name: 'Women Top', section: 'Women', base: 'wtop', price: 1400, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
   { id: 'p-drop', name: 'Oversized Tee', section: 'Men', base: 'drop', price: 1900, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
   { id: 'p-polo', name: 'Polo', section: 'Men', base: 'polo', price: 2200, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
+  { id: 'p-crop', name: 'Ribbed Crop Tank', section: 'Women', base: 'crop', price: 1200, color: '#1b1b1f', sleeves: false, active: true, imageUrl: null, backImageUrl: null },
   { id: 'p-hood', name: 'Pullover Hoodie', section: 'Men', base: 'hoodie', price: 3200, color: '#ffffff', sleeves: false, active: true, imageUrl: null, backImageUrl: null },
 ];
 let last = null;

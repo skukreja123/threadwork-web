@@ -379,6 +379,9 @@ export function drawDetails(g, pid, sleeve, side, kind) {
     rib = pid === 'hoodie',
     polo = pid === 'polo';
 
+  // crop tank: rib knit, fine vertical lines all over
+  if (pid === 'crop') ribs(new Path2D(A.d), 0, 2.4);
+
   // armhole seams (sleeveless: a bound armhole with a stitch line beside it)
   if (A.bare)
     both((m) => {

@@ -3,7 +3,19 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Safe3D, { canWebGL } from './Safe3D';
 import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
-import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, printQuality, zonesFor } from './shapes';
+import {
+  COLORS,
+  COLOR_NAMES,
+  MAX_PIECES,
+  SIZES,
+  SIZE_CHART,
+  cutBackground,
+  fileToDataUrl,
+  pieces,
+  printQuality,
+  sizeLabel,
+  zonesFor,
+} from './shapes';
 import DesignPicker from './DesignPicker';
 import TextPanel from './TextPanel';
 import { api, imgSrc } from './api';
@@ -105,7 +117,7 @@ function Inner({ p, user, openLogin }) {
     [msg, setMsg] = useState(''),
     [busy, setBusy] = useState(false);
   const [step, setStep] = useState('design'),
-    [f, setF] = useState({ name: '', phone: '', address: '', size: 'M', qty: 1, note: '' }),
+    [f, setF] = useState({ name: '', phone: '', address: '', sizes: { M: 1 }, note: '' }),
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
   const fits = useRef({});
@@ -124,7 +136,10 @@ function Inner({ p, user, openLogin }) {
         if (d.sleeve) setSleeve(d.sleeve);
         hist.reset(ds);
         setGallery(d.gallery || []);
-        setF((x) => ({ ...x, size: d.size || x.size, qty: d.qty || x.qty }));
+        setF((x) => ({
+          ...x,
+          sizes: d.sizes || (d.size ? { [d.size]: d.qty || 1 } : x.sizes), // older drafts kept one size
+        }));
         setRestored(true);
       } else setRestored(false);
     });
@@ -134,11 +149,11 @@ function Inner({ p, user, openLogin }) {
     if (restored === null || done) return; // don't overwrite a draft before it has been read, or after the order
     const t = setTimeout(() => {
       if (designs.front.length || designs.back.length)
-        saveDraft(draftKey, { v: 2, color, sleeve, designs, gallery, size: f.size, qty: f.qty });
+        saveDraft(draftKey, { v: 2, color, sleeve, designs, gallery, sizes: f.sizes });
       else clearDraft(draftKey);
     }, 500);
     return () => clearTimeout(t);
-  }, [restored, done, draftKey, color, sleeve, designs, gallery, f.size, f.qty]);
+  }, [restored, done, draftKey, color, sleeve, designs, gallery, f.sizes]);
   const startOver = () => {
     hist.reset(EMPTY);
     setGallery([]);
@@ -210,7 +225,8 @@ function Inner({ p, user, openLogin }) {
   const all = [...designs.front, ...designs.back],
     emb = all.filter((d) => d.mode === 'embroidery').length;
   const unit = p.price + (sl === 'full' && p.sleeves && !hood ? 300 : 0) + 400 * emb,
-    price = unit * f.qty,
+    qty = pieces(f.sizes),
+    price = unit * qty,
     has = all.length > 0;
 
   const gen = async () => {
@@ -272,8 +288,8 @@ function Inner({ p, user, openLogin }) {
           productId: p.id,
           color,
           sleeve: sl,
-          size: f.size,
-          qty: f.qty,
+          size: sizeLabel(f.sizes),
+          qty,
           customer: { name: f.name, phone: f.phone, address: f.address, note: f.note },
           designs: ds,
         });
@@ -697,26 +713,65 @@ function Inner({ p, user, openLogin }) {
               value={f.address}
               onChange={set('address')}
             />
-            <div className="two">
-              <div>
-                <label htmlFor="s2">Size</label>
-                <select id="s2" value={f.size} onChange={set('size')}>
-                  {['S', 'M', 'L', 'XL', 'XXL'].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="q">Quantity</label>
-                <input
-                  id="q"
-                  type="number"
-                  min="1"
-                  value={f.qty}
-                  onChange={(e) => setF({ ...f, qty: Math.max(1, +e.target.value || 1) })}
-                />
-              </div>
-            </div>
+            <fieldset className="sizes">
+              <legend>Sizes and quantities</legend>
+              <p className="hint small">
+                Order several sizes at once, for a team or a group. Measurements are in cm, taken flat.
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Size</th>
+                    <th scope="col">Chest</th>
+                    <th scope="col">Length</th>
+                    <th scope="col">How many</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SIZES.map((k, i) => {
+                    const n = f.sizes[k] || 0,
+                      m = (SIZE_CHART[pid] || SIZE_CHART.tee)[i],
+                      // v is a number, or a function of the current count (so quick clicks all count)
+                      setN = (v) =>
+                        setF((x) => {
+                          const now = x.sizes[k] || 0,
+                            to = typeof v === 'function' ? v(now) : v,
+                            next = { ...x.sizes, [k]: Math.max(0, Math.min(MAX_PIECES, to)) };
+                          return pieces(next) > MAX_PIECES ? x : { ...x, sizes: next };
+                        });
+                    return (
+                      <tr key={k} className={n ? 'on' : ''}>
+                        <th scope="row">{k}</th>
+                        <td>{m[0]}</td>
+                        <td>{m[1]}</td>
+                        <td>
+                          <div className="stepper">
+                            <button aria-label={'One less ' + k} disabled={!n} onClick={() => setN((c) => c - 1)}>
+                              −
+                            </button>
+                            <input
+                              className="bare"
+                              aria-label={'How many in size ' + k}
+                              inputMode="numeric"
+                              value={n}
+                              onChange={(e) => setN(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))}
+                            />
+                            <button aria-label={'One more ' + k} onClick={() => setN((c) => c + 1)}>
+                              +
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="pieces" aria-live="polite">
+                {qty === 0
+                  ? 'Choose at least one piece.'
+                  : `${qty} piece${qty > 1 ? 's' : ''}, Rs. ${unit.toLocaleString()} each`}
+              </p>
+            </fieldset>
             <label htmlFor="nt">Note for the workshop (optional)</label>
             <input id="nt" value={f.note} onChange={set('note')} />
             {err && <p className="err">{err}</p>}
@@ -725,7 +780,11 @@ function Inner({ p, user, openLogin }) {
                 <span className="mu">Total</span>
                 <b>Rs. {price.toLocaleString()}</b>
               </div>
-              <button className="btn" disabled={!f.name || !f.phone || !f.address} onClick={submit}>
+              <button
+                className="btn"
+                disabled={!f.name || !f.phone || !f.address || !qty}
+                onClick={submit}
+              >
                 {user ? 'Place order' : 'Log in to place order'}
               </button>
             </div>

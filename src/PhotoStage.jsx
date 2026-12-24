@@ -238,16 +238,19 @@ const build = (url, ps) => {
   const q = ps.toString().replace(/%2F/g, '/').replace(/%2C/g, ',');
   return url.split('#')[0] + (q ? '#' + q : '');
 };
+/** A fit marked by hand: centre, shoulders and hem, and (newer fits) the body's width, all as photo fractions. */
 export function manualFit(url) {
   const v = params(url).get('fit'),
-    m = v && /^([\d.]+),([\d.]+),([\d.]+)$/.exec(v);
-  return m ? { cx: +m[1], top: +m[2], hem: +m[3] } : null;
+    m = v && /^([\d.]+),([\d.]+),([\d.]+)(?:,([\d.]+))?$/.exec(v);
+  return m ? { cx: +m[1], top: +m[2], hem: +m[3], w: m[4] ? +m[4] : null } : null;
 }
 export const withFit = (url, mf) => {
   const ps = params(url);
   ps.set(
     'fit',
-    [mf.cx, mf.top, mf.hem].map((v) => Math.max(0, Math.min(1, v)).toFixed(4)).join(',')
+    [mf.cx, mf.top, mf.hem, ...(mf.w ? [mf.w] : [])]
+      .map((v) => Math.max(0, Math.min(1, v)).toFixed(4))
+      .join(',')
   );
   return build(url, ps);
 };
@@ -275,11 +278,15 @@ export function fitPhoto(img, pid, sleeve, url) {
     mf = manualFit(url);
   if (!mf) return auto;
   // marked by hand against the drawn outline: shoulders = the neckline corners, hem = the outline's bottom
-  const A = anatomy(pid, pid === 'hoodie' ? 'full' : sleeve),
-    pm = { top: A.n.y0, hem: A.hem, cx: 200 },
+  const sl = pid === 'hoodie' ? 'full' : sleeve,
+    A = anatomy(pid, sl),
+    body = pathMetrics(pid, sl).body,
+    pm = { top: A.n.y0, hem: A.hem, cx: 200, body },
     W = auto.W,
     H = auto.H,
     s = ((mf.hem - mf.top) * H) / (pm.hem - pm.top),
+    // the width marked by hand; older fits without one take the width the photo was measured at
+    sx = mf.w ? (mf.w * W) / body : auto.ok ? (auto.sx / auto.s) * s : s,
     agrees =
       auto.ok &&
       Math.abs(auto.s / s - 1) < 0.2 &&
@@ -291,6 +298,7 @@ export function fitPhoto(img, pid, sleeve, url) {
     manual: true,
     pm,
     s,
+    sx,
     cx: mf.cx * W,
     top: mf.top * H,
     mask: agrees ? auto.mask : null,
@@ -307,7 +315,7 @@ function detect(img, pid, sleeve) {
   const pm = pathMetrics(pid, sleeve);
   const fallback = () => {
     const s = (W * 0.6) / pm.body;
-    return { ok: false, s, cx: W / 2, top: H * 0.1, pm, W, H, mask: null, color: null };
+    return { ok: false, s, sx: s, cx: W / 2, top: H * 0.1, pm, W, H, mask: null, color: null };
   };
   let px;
   try {
@@ -399,7 +407,9 @@ function detect(img, pid, sleeve) {
   // scale: shoulder-to-hem unless the hem is cut off; never more than the width says (arms can only add width)
   const sW = r.body / k / pm.body,
     sH = (r.hem - r.top) / k / (pm.hem - pm.top),
-    s = r.cropped ? sW : Math.min(sH, sW * 1.15);
+    s = r.cropped ? sW : Math.min(sH, sW * 1.15),
+    // across, the photo's own width: shirts laid flat are often wider for their length than the 3D shape
+    sx = Math.max(s * 0.85, Math.min(s * 1.6, sW));
   const mask = document.createElement('canvas');
   mask.width = w;
   mask.height = h;
@@ -407,7 +417,7 @@ function detect(img, pid, sleeve) {
     md = mg.createImageData(w, h);
   for (let i = 0; i < w * h; i++) md.data[i * 4 + 3] = m[i] ? 255 : 0;
   mg.putImageData(md, 0, 0);
-  return { ok: true, s, cx: r.cx / k, top: r.top / k, pm, W, H, mask, color: rgb, gc, bgAt: null };
+  return { ok: true, s, sx, cx: r.cx / k, top: r.top / k, pm, W, H, mask, color: rgb, gc, bgAt: null };
 }
 
 /* ---------- recolouring the photo ---------- */
@@ -494,15 +504,18 @@ export function recolorPhoto(img, f, hex) {
   return c;
 }
 
-/** Garment units → photo pixels, and back. */
+/** Garment units → photo pixels, and back. Across and down have their own scales (sx and s). */
+const sxOf = (f) => f.sx || f.s;
 export const toPhoto = (f, x, y) => ({
-  X: f.cx + (x - f.pm.cx) * f.s,
+  X: f.cx + (x - f.pm.cx) * sxOf(f),
   Y: f.top + (y - f.pm.top) * f.s,
 });
 export const fromPhoto = (f, X, Y) => ({
-  x: f.pm.cx + (X - f.cx) / f.s,
+  x: f.pm.cx + (X - f.cx) / sxOf(f),
   y: f.pm.top + (Y - f.top) / f.s,
 });
+/** Pictures keep their shape: they scale by the average of the two scales. */
+const picScale = (f) => Math.sqrt(f.s * sxOf(f));
 /** Where a placement lands on the photo, in % of the photo, as stored with the order. */
 export const photoPercent = (f, x, y) => {
   const p = toPhoto(f, x, y);
@@ -564,8 +577,8 @@ function paintLayer(g, photo, dimg, d, f) {
   const W = f.W,
     H = f.H;
   const { w, h } = designBox(dimg, d.size),
-    dw = Math.max(2, Math.round(w * f.s)),
-    dh = Math.max(2, Math.round(h * f.s)),
+    dw = Math.max(2, Math.round(w * picScale(f))),
+    dh = Math.max(2, Math.round(h * picScale(f))),
     c = toPhoto(f, d.x, d.y),
     x0 = Math.round(c.X - dw / 2),
     y0 = Math.round(c.Y - dh / 2);
@@ -576,7 +589,7 @@ function paintLayer(g, photo, dimg, d, f) {
   L.width = W;
   L.height = H;
   const lg = L.getContext('2d', { willReadFrequently: true }),
-    R = (f.pm.body * f.s) / 2 / 1.05,
+    R = (f.pm.body * sxOf(f)) / 2 / 1.05,
     strips = Math.min(dw, 120),
     sw = src.width / strips;
   for (let i = 0; i < strips; i++) {
@@ -833,7 +846,12 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
       const given = manualFit(photo);
       if (given) return setMf(given);
       const f = fitPhoto(im, pid, sl); // start from the automatic guess
-      setMf({ cx: f.cx / f.W, top: f.top / f.H, hem: (f.top + (f.pm.hem - f.pm.top) * f.s) / f.H });
+      setMf({
+        cx: f.cx / f.W,
+        top: f.top / f.H,
+        hem: (f.top + (f.pm.hem - f.pm.top) * f.s) / f.H,
+        w: (f.pm.body * (f.sx || f.s)) / f.W,
+      });
     };
     im.src = photo.split('#')[0];
   }, [photo.split('#')[0], pid, sl]);
@@ -847,16 +865,18 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
     const g = c.getContext('2d');
     g.drawImage(img, 0, 0, W, H);
     const A = anatomy(pid, sl),
+      body = pathMetrics(pid, sl).body,
       pm = { top: A.n.y0, hem: A.hem },
-      s = ((mf.hem - mf.top) * H) / (pm.hem - pm.top);
+      s = ((mf.hem - mf.top) * H) / (pm.hem - pm.top),
+      sx = mf.w ? (mf.w * W) / body : s;
     // the 3D shirt's outline, laid over the photo with this fit
     g.save();
     g.translate(mf.cx * W, mf.top * H);
-    g.scale(s, s);
+    g.scale(sx, s);
     g.translate(-200, -pm.top);
     g.fillStyle = 'rgba(243, 214, 75, 0.25)';
     g.strokeStyle = '#d9b52a';
-    g.lineWidth = 2 / s;
+    g.lineWidth = 2 / Math.min(s, sx);
     const path = new Path2D(filledPath(A.d));
     g.fill(path);
     g.stroke(path);
@@ -877,6 +897,11 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
     line(0, mf.top * H, W, mf.top * H, '#1d2357', 'Shoulders');
     line(0, mf.hem * H, W, mf.hem * H, '#b3261e', 'Hem');
     line(mf.cx * W, 0, mf.cx * W, H, '#1f7a47', 'Centre');
+    const half = ((mf.w || (body * s) / W) * W) / 2,
+      y0 = mf.top * H + (mf.hem - mf.top) * H * 0.3,
+      y1 = mf.top * H + (mf.hem - mf.top) * H * 0.8;
+    line(mf.cx * W - half, y0, mf.cx * W - half, y1, '#7a3fb0', 'Sides');
+    line(mf.cx * W + half, y0, mf.cx * W + half, y1, '#7a3fb0', '');
   }, [img, mf, pid, sl]);
   const pos = (e) => {
     const r = cv.current.getBoundingClientRect();
@@ -885,10 +910,13 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
   const down = (e) => {
     if (!mf) return;
     const p = pos(e),
+      bodyW = mf.w || 0.4,
+      inBody = p.y > mf.top + (mf.hem - mf.top) * 0.25 && p.y < mf.hem - (mf.hem - mf.top) * 0.15,
       d = [
         ['top', Math.abs(p.y - mf.top)],
         ['hem', Math.abs(p.y - mf.hem)],
         ['cx', Math.abs(p.x - mf.cx) * 0.8],
+        ['w', inBody ? Math.abs(Math.abs(p.x - mf.cx) - bodyW / 2) * 0.8 : 1],
       ].sort((a, b) => a[1] - b[1])[0];
     if (d[1] > 0.06) return;
     drag.current = d[0];
@@ -897,9 +925,12 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
   const move = (e) => {
     if (!drag.current) return;
     const p = pos(e),
-      k = drag.current,
-      v = k === 'cx' ? p.x : p.y;
-    setMf((m) => ({ ...m, [k]: Math.max(0, Math.min(1, v)) }));
+      k = drag.current;
+    setMf((m) => {
+      // the side lines move together, mirrored around the centre
+      const v = k === 'w' ? Math.abs(p.x - m.cx) * 2 : k === 'cx' ? p.x : p.y;
+      return { ...m, [k]: Math.max(k === 'w' ? 0.05 : 0, Math.min(1, v)) };
+    });
   };
   const up = () => {
     if (drag.current && mf) onChange(withFit(photo, mf));
@@ -915,12 +946,12 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
         onPointerUp={up}
         onPointerCancel={up}
         style={{ touchAction: 'none', cursor: 'ns-resize' }}
-        aria-label="Drag the shoulder, hem and centre lines until the yellow outline sits on the shirt"
+        aria-label="Drag the shoulder, hem, centre and side lines until the yellow outline sits on the shirt"
       />
       <p className="cap">
-        Drag the lines until the yellow outline sits on the shirt: shoulders on the shoulder seam,
-        hem on the bottom edge. Pictures will land on the photo exactly where they sit on the 3D
-        shirt.
+        Drag the lines until the yellow outline sits on the shirt: Shoulders on the shoulder seam, Hem on
+        the bottom edge, Sides on the body’s edges below the arms. Pictures then land on the photo where
+        they sit on the 3D shirt.
       </p>
     </div>
   );

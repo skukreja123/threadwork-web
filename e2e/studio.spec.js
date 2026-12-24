@@ -38,6 +38,7 @@ test('design, refresh, choose sizes and place an order', async ({ page, request 
   // a picture, then text
   await page.locator('input[type=file]').first().setInputFiles(picture);
   await expect(page.locator('.layer')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Text/ }).click();
   await page.locator('#tx').fill('TEAM 7');
   await page.locator('.textpanel .btn').click();
   await expect(page.locator('.layer')).toHaveCount(2);

@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { subjectMask, warmUp } from './cutout';
 
 /*
-  Takes the design off a photo of a garment someone is wearing, so it can be used as a picture in the studio.
+  Takes a design off a photo so it can be used as a picture in the studio, in one of three ways:
+  - design on clothing: the garment's fabric is removed (below);
+  - main subject: a small AI model in the browser keeps the animal, person or object and drops the rest (cutout.js);
+  - whole area: the box is kept as it is.
+  A brush then erases leftovers or brings back parts that went missing.
+
+  Design on clothing, in detail:
   The fabric is the colour that fills most of the middle of the photo. Anything else that the fabric surrounds is
   the design: the biggest such patch near the centre is boxed for the user, who can move or redraw the box. Inside
   the box, each pixel is compared with the fabric right around it (so folds and shadows count as fabric), turned
@@ -59,19 +66,39 @@ function fabricOf({ w, h, data }) {
       e[3] += data[i + 2];
       bins.set(key, e);
     }
-  let best = null;
-  for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
-  return ref(best[1] / best[0], best[2] / best[0], best[3] / best[0]);
+  let best = null,
+    total = 0;
+  for (const e of bins.values()) {
+    total += e[0];
+    if (!best || e[0] > best[0]) best = e;
+  }
+  // share: how much of the middle is that one colour; a worn garment fills a lot of it, a scene doesn't
+  return {
+    ...ref(best[1] / best[0], best[2] / best[0], best[3] / best[0]),
+    share: best[0] / total,
+  };
 }
 
 const FABRIC = 26; // closer than this to the fabric colour counts as fabric
+
+/**
+ * Skin tones (a common YCbCr range). The face and neck above a collar can look like a design the fabric
+ * surrounds, so they are left out when suggesting the box; the box itself still keeps whatever is inside it.
+ */
+const skin = (r, g, b) => {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b,
+    cb = 128 - 0.169 * r - 0.331 * g + 0.5 * b,
+    cr = 128 + 0.5 * r - 0.419 * g - 0.081 * b;
+  return y > 50 && cr > 136 && cr < 175 && cb > 80 && cb < 130 && r > g && r > b;
+};
 
 /** Suggests a box around the design, in the analysed image's pixels. */
 function findDesign(px, F) {
   const { w, h, data } = px,
     n = w * h,
     fab = new Uint8Array(n);
-  for (let k = 0; k < n; k++) fab[k] = dist(data[k * 4], data[k * 4 + 1], data[k * 4 + 2], F) < FABRIC ? 1 : 0;
+  for (let k = 0; k < n; k++)
+    fab[k] = dist(data[k * 4], data[k * 4 + 1], data[k * 4 + 2], F) < FABRIC ? 1 : 0;
   // everything that is not fabric and reaches the photo's edge is background, skin or hair
   const out = new Uint8Array(n),
     st = [];
@@ -81,8 +108,8 @@ function findDesign(px, F) {
       st.push(k);
     }
   };
-  for (let x = 0; x < w; x++) seed(x), seed((h - 1) * w + x);
-  for (let y = 0; y < h; y++) seed(y * w), seed(y * w + w - 1);
+  for (let x = 0; x < w; x++) (seed(x), seed((h - 1) * w + x));
+  for (let y = 0; y < h; y++) (seed(y * w), seed(y * w + w - 1));
   while (st.length) {
     const k = st.pop(),
       x = k % w;
@@ -95,7 +122,7 @@ function findDesign(px, F) {
   const ink = new Uint8Array(n),
     bgAt = localFabric(data, w, h, F);
   for (let k = 0; k < n; k++) {
-    if (fab[k] || out[k]) continue;
+    if (fab[k] || out[k] || skin(data[k * 4], data[k * 4 + 1], data[k * 4 + 2])) continue;
     const x = k % w,
       y = (k / w) | 0;
     ink[k] = dist(data[k * 4], data[k * 4 + 1], data[k * 4 + 2], bgAt(x, y)) > FABRIC * 1.4 ? 1 : 0;
@@ -173,8 +200,8 @@ function blur(a, w, h, r) {
       let s = 0,
         c = 0;
       for (let x = -r; x < w; x++) {
-        if (x + r < w) (s += a[y * w + x + r]), c++;
-        if (x - r - 1 >= 0) (s -= a[y * w + x - r - 1]), c--;
+        if (x + r < w) ((s += a[y * w + x + r]), c++);
+        if (x - r - 1 >= 0) ((s -= a[y * w + x - r - 1]), c--);
         if (x >= 0) t[y * w + x] = s / c;
       }
     }
@@ -182,8 +209,8 @@ function blur(a, w, h, r) {
       let s = 0,
         c = 0;
       for (let y = -r; y < h; y++) {
-        if (y + r < h) (s += t[(y + r) * w + x]), c++;
-        if (y - r - 1 >= 0) (s -= t[(y - r - 1) * w + x]), c--;
+        if (y + r < h) ((s += t[(y + r) * w + x]), c++);
+        if (y - r - 1 >= 0) ((s -= t[(y - r - 1) * w + x]), c--);
         if (y >= 0) a[y * w + x] = s / c;
       }
     }
@@ -237,7 +264,8 @@ function localFabric(d, w, h, F) {
 }
 
 /** Cuts the design out of `img` inside `box` (given as fractions of the photo). Returns a PNG data URL. */
-function extract(img, box, F, keep) {
+/** The photo inside the box, at most 1400 px on its longer side. */
+function crop(img, box) {
   const W = img.naturalWidth,
     H = img.naturalHeight,
     bw = box.w * W,
@@ -250,8 +278,14 @@ function extract(img, box, F, keep) {
   c.height = h;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(img, box.x * W, box.y * H, bw, bh, 0, 0, w, h);
-  if (keep) return c.toDataURL('image/png');
-  const im = g.getImageData(0, 0, w, h),
+  return c;
+}
+
+/** Design on clothing: the box's pixels with the fabric made transparent (an ImageData), or null if it's all fabric. */
+function clothCut(c, F) {
+  const w = c.width,
+    h = c.height,
+    im = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h),
     d = im.data;
   const bgAt = localFabric(d, w, h, F);
   let x0 = w,
@@ -297,7 +331,16 @@ function extract(img, box, F, keep) {
       c++;
       // neighbours within `reach` along the axes and diagonals, so dotted designs stay one group
       for (let r = 1; r <= reach; r++)
-        for (const [ax, ay] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) {
+        for (const [ax, ay] of [
+          [r, 0],
+          [-r, 0],
+          [0, r],
+          [0, -r],
+          [r, r],
+          [-r, -r],
+          [r, -r],
+          [-r, r],
+        ]) {
           const xx = x + ax,
             yy = y + ay;
           if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
@@ -329,10 +372,40 @@ function extract(img, box, F, keep) {
     for (let x = 0; x < w; x++) {
       const k = y * w + x;
       if (d[k * 4 + 3] === 0 || solid[k]) continue;
-      if (lab[k] >= 0 || x < x0 - keepR || x > x1 + keepR || y < y0 - keepR || y > y1 + keepR) d[k * 4 + 3] = 0;
+      if (lab[k] >= 0 || x < x0 - keepR || x > x1 + keepR || y < y0 - keepR || y > y1 + keepR)
+        d[k * 4 + 3] = 0;
     }
+  return x1 < 0 ? null : im;
+}
+
+/** Main subject: the box's pixels with the AI model's mask as transparency. */
+async function subjectCut(c) {
+  const a = await subjectMask(c),
+    im = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < a.length; i++) im.data[i * 4 + 3] = Math.round(a[i] * 255);
+  return im;
+}
+
+/** The result as a PNG, trimmed to what's left visible, with a little space around it. Null if nothing is. */
+function toPng(im) {
+  const { width: w, height: h, data: d } = im;
+  let x0 = w,
+    y0 = h,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (d[(y * w + x) * 4 + 3] > 12) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
   if (x1 < 0) return null;
-  g.putImageData(im, 0, 0);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  c.getContext('2d').putImageData(im, 0, 0);
   const o = document.createElement('canvas'),
     p = 4;
   x0 = Math.max(0, x0 - p);
@@ -345,15 +418,30 @@ function extract(img, box, F, keep) {
 
 const MIN = 0.03;
 
+const MODES = [
+  ['subject', 'Main subject', 'Keeps the animal, person or object and drops the background.'],
+  ['cloth', 'Design on clothing', 'Removes the garment’s fabric, folds and shadows included.'],
+  ['all', 'Whole area', 'Keeps everything inside the box.'],
+];
+
 export default function DesignPicker({ src, onUse, onClose }) {
   const [img, setImg] = useState(null),
     [F, setF] = useState(null),
     [box, setBox] = useState(null), // fractions of the photo
-    [keep, setKeep] = useState(false),
-    [out, setOut] = useState(null),
+    [mode, setMode] = useState(null),
+    [cut, setCut] = useState(null), // { base, orig }: the mode's result and the untouched pixels, as ImageData
+    [busy, setBusy] = useState(''),
     [err, setErr] = useState(''),
+    [tool, setTool] = useState(null), // 'erase' | 'restore' | null
+    [brush, setBrush] = useState(6), // % of the result's longer side
+    [touched, setTouched] = useState(false),
     stage = useRef(null),
-    drag = useRef(null);
+    drag = useRef(null),
+    view = useRef(null),
+    edits = useRef(null), // per pixel: 1 brought back, -1 erased, 0 as the mode left it
+    painting = useRef(false),
+    frame = useRef(0),
+    fabricBox = useRef(null);
 
   useEffect(() => {
     let live = true;
@@ -363,24 +451,113 @@ export default function DesignPicker({ src, onUse, onClose }) {
         const px = pixels(i, 320),
           f = fabricOf(px),
           b = findDesign(px, f);
+        fabricBox.current = { x: b.x / px.w, y: b.y / px.h, w: b.w / px.w, h: b.h / px.h };
+        // a worn garment fills much of the middle with one colour; anything else is a scene with a subject
+        const m = f.share > 0.3 ? 'cloth' : 'subject';
         setImg(i);
         setF(f);
-        setBox({ x: b.x / px.w, y: b.y / px.h, w: b.w / px.w, h: b.h / px.h });
+        setMode(m);
+        setBox(m === 'cloth' ? fabricBox.current : { x: 0.02, y: 0.02, w: 0.96, h: 0.96 });
+        if (m === 'subject') warmUp();
       })
       .catch((e) => setErr(e.message));
     return () => (live = false);
   }, [src]);
 
-  // the cut-out follows the box, a moment after it stops moving
+  // the cut-out follows the box and the mode, a moment after they stop changing
   useEffect(() => {
-    if (!img || !box) return;
-    const t = setTimeout(() => {
-      const r = extract(img, box, F, keep);
-      setOut(r);
-      setErr(r ? '' : 'Nothing but fabric in the box. Draw it around the design.');
-    }, 180);
-    return () => clearTimeout(t);
-  }, [img, box, F, keep]);
+    if (!img || !box || !mode) return;
+    let live = true;
+    const t = setTimeout(
+      async () => {
+        const c = crop(img, box),
+          orig = c
+            .getContext('2d', { willReadFrequently: true })
+            .getImageData(0, 0, c.width, c.height);
+        try {
+          let base;
+          if (mode === 'all')
+            base = new ImageData(new Uint8ClampedArray(orig.data), c.width, c.height);
+          else if (mode === 'cloth') base = clothCut(c, F);
+          else {
+            setBusy('Cutting out the subject…');
+            base = await subjectCut(c);
+          }
+          if (!live) return;
+          setBusy('');
+          edits.current = new Int8Array(c.width * c.height);
+          setTouched(false);
+          if (!base) {
+            setCut(null);
+            setErr(
+              'Nothing but fabric in the box. Draw it around the design, or try Main subject.'
+            );
+            return;
+          }
+          setErr('');
+          setCut({ base, orig });
+        } catch {
+          if (!live) return;
+          setBusy('');
+          setCut(null);
+          setErr(
+            'The cut-out tool could not load. Check the connection and try again, or use Whole area.'
+          );
+        }
+      },
+      mode === 'subject' ? 300 : 180
+    );
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [img, box, F, mode]);
+
+  /** The mode's result with the brush strokes applied. */
+  const composed = () => {
+    if (!cut) return null;
+    const { base, orig } = cut,
+      out = new ImageData(new Uint8ClampedArray(base.data), base.width, base.height),
+      e = edits.current;
+    for (let i = 0; i < e.length; i++) {
+      if (!e[i]) continue;
+      const k = i * 4;
+      if (e[i] > 0) {
+        out.data[k] = orig.data[k];
+        out.data[k + 1] = orig.data[k + 1];
+        out.data[k + 2] = orig.data[k + 2];
+        out.data[k + 3] = 255;
+      } else out.data[k + 3] = 0;
+    }
+    return out;
+  };
+  const draw = () => {
+    const c = view.current,
+      im = composed();
+    if (!c || !im) return;
+    c.width = im.width;
+    c.height = im.height;
+    c.getContext('2d').putImageData(im, 0, 0);
+  };
+  useEffect(draw, [cut]);
+
+  // the brush: paints straight onto the result
+  const paint = (e) => {
+    if (!tool || !cut) return;
+    const c = view.current,
+      r0 = c.getBoundingClientRect(),
+      x = ((e.clientX - r0.left) / r0.width) * c.width,
+      y = ((e.clientY - r0.top) / r0.height) * c.height,
+      r = (brush / 100) * Math.max(c.width, c.height),
+      v = tool === 'erase' ? -1 : 1,
+      E = edits.current;
+    for (let yy = Math.max(0, Math.floor(y - r)); yy <= Math.min(c.height - 1, y + r); yy++)
+      for (let xx = Math.max(0, Math.floor(x - r)); xx <= Math.min(c.width - 1, x + r); xx++)
+        if ((xx - x) ** 2 + (yy - y) ** 2 <= r * r) E[yy * c.width + xx] = v;
+    if (!touched) setTouched(true);
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(draw);
+  };
 
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
@@ -397,8 +574,8 @@ export default function DesignPicker({ src, onUse, onClose }) {
   };
   const down = (e) => {
     const p = at(e),
-      mode = e.target.dataset.h || (e.target.classList.contains('pick-box') ? 'move' : 'new');
-    drag.current = { mode, p, b: box };
+      m = e.target.dataset.h || (e.target.classList.contains('pick-box') ? 'move' : 'new');
+    drag.current = { mode: m, p, b: box };
     e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
@@ -418,25 +595,52 @@ export default function DesignPicker({ src, onUse, onClose }) {
         ny = Math.min(1 - b.h, Math.max(0, b.y + dy));
       return setBox({ ...b, x: nx, y: ny });
     }
-    if (D.mode === 'new') (x0 = Math.min(D.p.x, p.x)), (x1 = Math.max(D.p.x, p.x)), (y0 = Math.min(D.p.y, p.y)), (y1 = Math.max(D.p.y, p.y));
-    else {
+    if (D.mode === 'new') {
+      x0 = Math.min(D.p.x, p.x);
+      x1 = Math.max(D.p.x, p.x);
+      y0 = Math.min(D.p.y, p.y);
+      y1 = Math.max(D.p.y, p.y);
+    } else {
       if (D.mode.includes('w')) x0 = Math.min(x1 - MIN, b.x + dx);
       if (D.mode.includes('e')) x1 = Math.max(x0 + MIN, b.x + b.w + dx);
       if (D.mode.includes('n')) y0 = Math.min(y1 - MIN, b.y + dy);
       if (D.mode.includes('s')) y1 = Math.max(y0 + MIN, b.y + b.h + dy);
     }
     if (x1 - x0 < MIN || y1 - y0 < MIN) return;
-    setBox({ x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(1, x1) - Math.max(0, x0), h: Math.min(1, y1) - Math.max(0, y0) });
+    setBox({
+      x: Math.max(0, x0),
+      y: Math.max(0, y0),
+      w: Math.min(1, x1) - Math.max(0, x0),
+      h: Math.min(1, y1) - Math.max(0, y0),
+    });
   };
   const nudge = (e) => {
     // arrow keys move the box, with Shift they resize it
-    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[
+      e.key
+    ];
     if (!k || !box) return;
     e.preventDefault();
     const s = 0.01;
     if (e.shiftKey)
-      setBox({ ...box, w: Math.max(MIN, Math.min(1 - box.x, box.w + k[0] * s)), h: Math.max(MIN, Math.min(1 - box.y, box.h + k[1] * s)) });
-    else setBox({ ...box, x: Math.min(1 - box.w, Math.max(0, box.x + k[0] * s)), y: Math.min(1 - box.h, Math.max(0, box.y + k[1] * s)) });
+      setBox({
+        ...box,
+        w: Math.max(MIN, Math.min(1 - box.x, box.w + k[0] * s)),
+        h: Math.max(MIN, Math.min(1 - box.y, box.h + k[1] * s)),
+      });
+    else
+      setBox({
+        ...box,
+        x: Math.min(1 - box.w, Math.max(0, box.x + k[0] * s)),
+        y: Math.min(1 - box.h, Math.max(0, box.y + k[1] * s)),
+      });
+  };
+  const pickMode = (m) => {
+    if (m === mode) return;
+    if (m === 'subject') warmUp();
+    // the fabric finder's box suits clothing; a subject usually wants most of the photo
+    if (m === 'cloth' && fabricBox.current) setBox(fabricBox.current);
+    setMode(m);
   };
 
   const pct = (v) => v * 100 + '%';
@@ -444,45 +648,142 @@ export default function DesignPicker({ src, onUse, onClose }) {
     <div className="picker-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
         <h2 id="picker-title">Take the design from your photo</h2>
-        <p className="hint">
-          We boxed what looks like the design. Drag the box or its corners to fit it, or draw a new one. The
-          garment’s fabric is removed, folds and shadows included.
-        </p>
+        <div className="pick-modes" role="group" aria-label="What to take">
+          {MODES.map(([k, label, hint]) => (
+            <button
+              key={k}
+              type="button"
+              className={mode === k ? 'on' : ''}
+              aria-pressed={mode === k}
+              onClick={() => pickMode(k)}
+            >
+              <b>{label}</b>
+              <span>{hint}</span>
+            </button>
+          ))}
+        </div>
         <div className="picker-body">
-          <div
-            className="pick-stage"
-            ref={stage}
-            onPointerDown={down}
-            onPointerMove={moveTo}
-            onPointerUp={() => (drag.current = null)}
-          >
-            <img src={src} alt="Your photo" draggable="false" />
-            {box && (
-              <div
-                className="pick-box"
-                tabIndex={0}
-                role="group"
-                aria-label="Area to take the design from. Arrow keys move it, Shift and arrows resize it."
-                onKeyDown={nudge}
-                style={{ left: pct(box.x), top: pct(box.y), width: pct(box.w), height: pct(box.h) }}
-              >
-                {['nw', 'ne', 'sw', 'se'].map((h) => (
-                  <span key={h} className={'pick-h ' + h} data-h={h} />
-                ))}
-              </div>
-            )}
+          <div className="pick-left">
+            <div
+              className="pick-stage"
+              ref={stage}
+              onPointerDown={down}
+              onPointerMove={moveTo}
+              onPointerUp={() => (drag.current = null)}
+            >
+              <img src={src} alt="Your photo" draggable="false" />
+              {box && (
+                <div
+                  className="pick-box"
+                  tabIndex={0}
+                  role="group"
+                  aria-label="Area to take the design from. Arrow keys move it, Shift and arrows resize it."
+                  onKeyDown={nudge}
+                  style={{
+                    left: pct(box.x),
+                    top: pct(box.y),
+                    width: pct(box.w),
+                    height: pct(box.h),
+                  }}
+                >
+                  {['nw', 'ne', 'sw', 'se'].map((h) => (
+                    <span key={h} className={'pick-h ' + h} data-h={h} />
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="hint small">
+              Drag the box or its corners, or draw a new box around what you want.
+            </p>
           </div>
           <div className="pick-side">
-            <div className="pick-result">
-              {out ? <img src={out} alt="The design taken from your photo" /> : <span>{err || 'Finding the design…'}</span>}
+            <div className={'pick-result' + (tool ? ' brushing' : '')}>
+              {cut && (
+                <canvas
+                  ref={view}
+                  aria-label="The design taken from your photo"
+                  onPointerDown={(e) => {
+                    if (!tool) return;
+                    painting.current = true;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    paint(e);
+                  }}
+                  onPointerMove={(e) => painting.current && paint(e)}
+                  onPointerUp={() => (painting.current = false)}
+                  onPointerCancel={() => (painting.current = false)}
+                  style={{ touchAction: tool ? 'none' : 'auto' }}
+                />
+              )}
+              {(busy || !cut) && (
+                <span className="pick-msg" role="status">
+                  {busy || err || 'Finding the design…'}
+                </span>
+              )}
             </div>
-            <label className="check">
-              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-              Keep the fabric behind it
-            </label>
-            <p className="hint small">Only use designs you made or have permission to use.</p>
+            {cut && (
+              <div className="pick-tools">
+                <div className="seg" role="group" aria-label="Touch up">
+                  <button
+                    type="button"
+                    className={tool === 'erase' ? 'on' : ''}
+                    aria-pressed={tool === 'erase'}
+                    onClick={() => setTool(tool === 'erase' ? null : 'erase')}
+                  >
+                    Erase
+                  </button>
+                  <button
+                    type="button"
+                    className={tool === 'restore' ? 'on' : ''}
+                    aria-pressed={tool === 'restore'}
+                    onClick={() => setTool(tool === 'restore' ? null : 'restore')}
+                  >
+                    Bring back
+                  </button>
+                </div>
+                {tool && (
+                  <label className="pick-size">
+                    Brush
+                    <input
+                      type="range"
+                      min="1"
+                      max="20"
+                      value={brush}
+                      onChange={(e) => setBrush(+e.target.value)}
+                    />
+                  </label>
+                )}
+                {touched && (
+                  <button
+                    type="button"
+                    className="textbtn"
+                    onClick={() => {
+                      edits.current.fill(0);
+                      setTouched(false);
+                      draw();
+                    }}
+                  >
+                    Undo touch-ups
+                  </button>
+                )}
+              </div>
+            )}
+            <p className="hint small">
+              {tool
+                ? 'Paint on the result to ' +
+                  (tool === 'erase' ? 'remove leftovers.' : 'bring back parts that went missing.') +
+                  ' Moving the box starts over.'
+                : 'Only use designs you made or have permission to use.'}
+            </p>
             <div className="pick-actions">
-              <button className="btn" disabled={!out} onClick={() => onUse(out)}>
+              <button
+                className="btn"
+                disabled={!cut || !!busy}
+                onClick={() => {
+                  const png = toPng(composed());
+                  if (png) onUse(png);
+                  else setErr('Nothing is left to use. Bring back some of it, or move the box.');
+                }}
+              >
                 Use this design
               </button>
               <button className="textbtn" onClick={onClose}>

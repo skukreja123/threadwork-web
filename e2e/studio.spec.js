@@ -186,3 +186,29 @@ test('the production sheet gives embroidery artwork as well as print files', asy
     page.locator('.sheet').getByRole('button', { name: 'Download', exact: true }).first()
   ).toBeVisible();
 });
+
+test('a picture taken from a photo: the subject is cut out in the browser, and the brush touches it up', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page
+    .locator('label.source', { hasText: 'From a photo' })
+    .locator('input')
+    .setInputFiles(path.join(here, 'fixtures', 'scene.jpg'));
+  await page.getByRole('button', { name: /Main subject/ }).click();
+  await expect(page.getByRole('button', { name: /Main subject/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.locator('.pick-result canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.pick-msg')).toHaveCount(0, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Erase' }).click();
+  const bb = await page.locator('.pick-result canvas').boundingBox();
+  await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bb.x + bb.width / 2 + 20, bb.y + bb.height / 2 + 10, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Undo touch-ups' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use this design' }).click();
+  await expect(page.locator('.layer')).toHaveCount(1);
+});

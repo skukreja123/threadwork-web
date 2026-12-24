@@ -491,7 +491,7 @@ export default function Shirt3D({
         tip.position.copy(pts[3]).add(new THREE.Vector3(0, -0.05, 0));
       });
     } else {
-      add(neckLoop(fld, A.n, backQy, pid === 'wtop' ? 0.032 : 0.042), trimM); // ribbed crew neck
+      add(neckLoop(fld, A.n, backQy, pid === 'wtop' || pid === 'crop' ? 0.032 : 0.042), trimM); // ribbed crew neck
     }
     group.traverse((o) => {
       if (o.isMesh) o.castShadow = o.receiveShadow = true;

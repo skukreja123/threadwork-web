@@ -184,7 +184,13 @@ function Inner({ p, user, openLogin }) {
   };
   // sleeveless is offered on t-shirts and women's tops; full sleeves where the product allows them
   const sleeveChoices = SLEEVE_STYLES(pid).filter((k) => k !== 'full' || hood || p.sleeves),
-    sl = hood ? 'full' : sleeveChoices.includes(sleeve) ? sleeve : 'short',
+    sl = hood
+      ? 'full'
+      : sleeveChoices.includes(sleeve)
+        ? sleeve
+        : sleeveChoices.includes('short')
+          ? 'short'
+          : sleeveChoices[0], // the crop tank is only made sleeveless
     zones = zonesFor(pid, sl, view),
     layers = designs[view],
     cur = layers.find((l) => l.id === sel[view]) || layers[layers.length - 1] || null,

@@ -13,6 +13,8 @@ export const PATHS = {
   // women's top: short, long and sleeveless; shorter body
   w: 'M135 62L98 76L76 128L104 142L114 124L116 300L284 300L286 124L296 142L324 128L302 76L265 62Q200 95 135 62Z',
   wl: 'M135 62L98 76L82 288L110 294L114 148L120 152L120 300L280 300L280 152L286 148L290 294L318 288L302 76L265 62Q200 95 135 62Z',
+  // crop tank: high round neck, armholes cut deep in from narrow straps, ribbed body ending above the waist
+  c: 'M166 56L144 60L141 84L136 108L128 130L120 148L116 166L120 250L280 250L284 166L280 148L272 130L264 108L259 84L256 60L234 56Q200 90 166 56Z',
   wn: 'M138 62L114 67L122 92L131 116L125 138L120 150L120 300L280 300L280 150L275 138L269 116L278 92L286 67L262 62Q200 95 138 62Z',
   // drop shoulder (oversized): wide body, the shoulder seam low on the arm, elbow-length sleeves angled down
   ds: 'M124 66L60 94L40 204L86 220L98 170L98 400L302 400L302 170L314 220L360 204L340 94L276 66Q200 104 124 66Z',
@@ -22,11 +24,14 @@ export const PATHS = {
 export const SLEEVE_STYLES = (pid) =>
   pid === 'hoodie'
     ? ['full']
-    : pid === 'tee' || pid === 'wtop'
-      ? ['none', 'short', 'full']
-      : ['short', 'full'];
+    : pid === 'crop'
+      ? ['none']
+      : pid === 'tee' || pid === 'wtop'
+        ? ['none', 'short', 'full']
+        : ['short', 'full'];
 export const SLEEVE_NAMES = { none: 'Sleeveless', short: 'Short sleeves', full: 'Full sleeves' };
 export function pathFor(pid, sleeve) {
+  if (pid === 'crop') return PATHS.c;
   if (pid === 'wtop') return sleeve === 'none' ? PATHS.wn : sleeve === 'full' ? PATHS.wl : PATHS.w;
   if (sleeve === 'none' && pid !== 'hoodie') return PATHS.n;
   const long = pid === 'hoodie' || sleeve === 'full';
@@ -69,8 +74,13 @@ export function zonesFor(pid, sleeve, view) {
       y: pid === 'hoodie' ? 118 : (long || pid === 'drop' ? 70 : 62) + 34,
     },
     { k: 'Upper back', x: 200, y: 135 },
-    { k: 'Center back', x: 200, y: 215 },
-    { k: 'Lower back', x: 200, y: 330 },
+    // shorter garments (women's top, crop tank) keep the lower spots on the fabric
+    {
+      k: 'Center back',
+      x: 200,
+      y: Math.min(215, Math.round((135 + Math.min(330, A.hem - 40)) / 2 + 10)),
+    },
+    { k: 'Lower back', x: 200, y: Math.min(330, A.hem - 40) },
     ...sl,
   ];
 }
@@ -250,6 +260,14 @@ export const removeWhite = cutBackground;
  */
 export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 export const SIZE_CHART = {
+  // crop tank: ribbed and stretchy, cut short
+  crop: [
+    [40, 38],
+    [43, 40],
+    [46, 42],
+    [49, 44],
+    [52, 46],
+  ],
   tee: [
     [48, 69],
     [51, 72],

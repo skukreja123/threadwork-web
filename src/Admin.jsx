@@ -36,11 +36,13 @@ const guessBase = (n) => {
       ? 'polo'
       : /drop/.test(n)
         ? 'drop'
-        : /\btop\b|crop/.test(n)
-          ? 'wtop'
-          : /t-?shirt|tee/.test(n)
-            ? 'tee'
-            : '';
+        : /crop|tank/.test(n)
+          ? 'crop'
+          : /\btop\b/.test(n)
+            ? 'wtop'
+            : /t-?shirt|tee/.test(n)
+              ? 'tee'
+              : '';
 };
 
 function Orders({ o, run, filter, setFilter }) {
@@ -261,7 +263,7 @@ function Products() {
       const b = {
         ...f,
         price: +f.price,
-        sleeves: f.base !== 'hoodie' && f.sleeves,
+        sleeves: !['hoodie', 'crop'].includes(f.base) && f.sleeves,
       };
       eid ? await api.admin.saveProduct(eid, b) : await api.admin.addProduct(b);
       setF(blank);
@@ -304,6 +306,7 @@ function Products() {
                 ['drop', 'Drop shoulder'],
                 ['hoodie', 'Hoodie'],
                 ['wtop', 'Women’s top'],
+                ['crop', 'Crop tank top'],
               ].map((x) => (
                 <option key={x[0]} value={x[0]}>
                   {x[1]}
@@ -410,10 +413,18 @@ function Products() {
           </div>
         </div>
         <div className="row">
-          <label>
-            <input type="checkbox" checked={f.sleeves} onChange={set('sleeves')} /> Full-sleeve
-            option (t-shirts and women's tops also offer sleeveless)
-          </label>
+          {['hoodie', 'crop'].includes(f.base) ? (
+            <p className="hint small">
+              {f.base === 'crop'
+                ? 'The crop tank is made sleeveless only.'
+                : 'Hoodies always have full sleeves.'}
+            </p>
+          ) : (
+            <label>
+              <input type="checkbox" checked={f.sleeves} onChange={set('sleeves')} /> Full-sleeve
+              option (t-shirts and women's tops also offer sleeveless)
+            </label>
+          )}
           <label>
             <input type="checkbox" checked={f.active} onChange={set('active')} /> Visible in shop
           </label>

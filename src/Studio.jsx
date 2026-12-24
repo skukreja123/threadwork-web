@@ -79,6 +79,21 @@ function usePixels(src) {
   return px && px.src === src ? px : null;
 }
 
+/** Small line icons for the ways of adding a picture. */
+function Icon({ k }) {
+  const d = {
+    upload: 'M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
+    photo: 'M4 7h3l2-3h6l2 3h3v12H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    text: 'M5 6V4h14v2M12 4v16m-3 0h6',
+    ai: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z',
+  }[k];
+  return (
+    <svg className="source-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
 export const MAX_LAYERS = 6; // pictures per side
 let seq = 0;
 const newId = () => Date.now().toString(36) + (seq++).toString(36);
@@ -172,7 +187,8 @@ function Inner({ p, user, openLogin }) {
     else if (photo && no3d && main !== 'photo') setMain('photo');
   }, [photo, main, no3d]);
 
-  const [pick, setPick] = useState(null); // a photo of a garment to take a design from
+  const [pick, setPick] = useState(null), // a photo of a garment to take a design from
+    [source, setSource] = useState(null); // the open way of adding: 'text' or 'ai'
   const pixels = usePixels(cur?.src);
   /** Changes one layer (the edited one unless named). */
   const edit = (side, id, patch) =>
@@ -511,86 +527,107 @@ function Inner({ p, user, openLogin }) {
                 )}
               </li>
               <li>
-                <h2>Pictures for the {view}</h2>
-                {layers.length > 0 && (
-                  <div className="layers">
-                    <div className="layer-row" role="group" aria-label={'Pictures on the ' + view}>
-                      {layers.map((l, i) => (
-                        <button
-                          key={l.id}
-                          className={'layer' + (l.id === cur?.id ? ' on' : '')}
-                          aria-pressed={l.id === cur?.id}
-                          aria-label={'Picture ' + (i + 1) + ', ' + l.zone}
-                          onClick={() => choose(view, l.id)}
-                        >
-                          <img src={l.src} alt="" />
-                          <span>{i + 1}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="hint small">
-                      Select a picture to move, resize or change it. Pictures with a higher number sit on top.
-                    </p>
-                    {layers.length > 1 && cur && (
-                      <div className="layer-order">
-                        <button
-                          className="chip"
-                          disabled={layers[layers.length - 1].id === cur.id}
-                          onClick={() => reorder(cur.id, 1)}
-                        >
-                          Bring forward
-                        </button>
-                        <button
-                          className="chip"
-                          disabled={layers[0].id === cur.id}
-                          onClick={() => reorder(cur.id, -1)}
-                        >
-                          Send back
-                        </button>
-                      </div>
-                    )}
+                <h2>Add to the {view}</h2>
+                <div className="sources" role="group" aria-label={'Ways to add to the ' + view}>
+                  <label className={'source' + (full ? ' off' : '')}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={full}
+                      onChange={async (e) => {
+                        const fl = e.target.files[0];
+                        if (fl)
+                          try {
+                            setMsg('');
+                            setSource(null);
+                            add(await fileToDataUrl(fl));
+                          } catch (er) {
+                            setMsg(er.message);
+                          }
+                        e.target.value = '';
+                      }}
+                    />
+                    <Icon k="upload" />
+                    <b>Upload</b>
+                    <span>Your picture or logo</span>
+                  </label>
+                  <label className={'source' + (full ? ' off' : '')}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={full}
+                      onChange={async (e) => {
+                        const fl = e.target.files[0];
+                        if (fl)
+                          try {
+                            setMsg('');
+                            setSource(null);
+                            setPick(await fileToDataUrl(fl));
+                          } catch (er) {
+                            setMsg(er.message);
+                          }
+                        e.target.value = '';
+                      }}
+                    />
+                    <Icon k="photo" />
+                    <b>From a photo</b>
+                    <span>A design you saw on a shirt</span>
+                  </label>
+                  <button
+                    className={'source' + (source === 'text' ? ' on' : '')}
+                    aria-expanded={source === 'text'}
+                    onClick={() => setSource((v) => (v === 'text' ? null : 'text'))}
+                  >
+                    <Icon k="text" />
+                    <b>Text</b>
+                    <span>Names, numbers, words</span>
+                  </button>
+                  <button
+                    className={'source' + (source === 'ai' ? ' on' : '')}
+                    aria-expanded={source === 'ai'}
+                    onClick={() => setSource((v) => (v === 'ai' ? null : 'ai'))}
+                  >
+                    <Icon k="ai" />
+                    <b>Draw with AI</b>
+                    <span>Describe it in words</span>
+                  </button>
+                </div>
+                {full && (
+                  <p className="hint small">
+                    The {view} holds {MAX_LAYERS} pictures, the most it can. Remove one to add another.
+                  </p>
+                )}
+                {source === 'text' && (
+                  <div className="source-body">
+                    <TextPanel
+                      layer={cur}
+                      fabric={color}
+                      disabled={full}
+                      onAdd={(text, src) => add(src, { kind: 'text', text })}
+                      onChange={(text, src) => put({ src, text })}
+                    />
                   </div>
                 )}
-                <label className="drop">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const fl = e.target.files[0];
-                      if (fl)
-                        try {
-                          setMsg('');
-                          add(await fileToDataUrl(fl));
-                        } catch (er) {
-                          setMsg(er.message);
-                        }
-                      e.target.value = '';
-                    }}
-                  />
-                  <span className="drop-main">
-                    {layers.length ? 'Add another picture' : 'Upload a picture'}
-                  </span>
-                  <span className="drop-sub">PNG with a clear background works best</span>
-                </label>
-                <label className="drop drop-alt">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const fl = e.target.files[0];
-                      if (fl)
-                        try {
-                          setMsg('');
-                          setPick(await fileToDataUrl(fl));
-                        } catch (er) {
-                          setMsg(er.message);
-                        }
-                      e.target.value = '';
-                    }}
-                  />
-                  <span className="drop-main">Take a design from a photo</span>
-                  <span className="drop-sub">A photo of a shirt or hoodie with a design you like</span>
-                </label>
+                {source === 'ai' && (
+                  <div className="source-body">
+                    <label htmlFor="ai" className="lbl">
+                      Describe the picture
+                    </label>
+                    <div className="inline">
+                      <input
+                        id="ai"
+                        placeholder="A tiger made of neon lines"
+                        value={prompt}
+                        onChange={(e) => setPrompt(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && prompt.trim() && !busy && gen()}
+                      />
+                      <button className="btn" disabled={!prompt.trim() || busy || full} onClick={gen}>
+                        {busy ? 'Drawing…' : 'Draw it'}
+                      </button>
+                    </div>
+                    <p className="hint small">It takes a few seconds. The background is removed for you.</p>
+                  </div>
+                )}
                 {pick && (
                   <DesignPicker
                     src={pick}
@@ -601,76 +638,74 @@ function Inner({ p, user, openLogin }) {
                     }}
                   />
                 )}
-                <label htmlFor="ai" className="lbl">
-                  Or describe one for AI to draw
-                </label>
-                <div className="inline">
-                  <input
-                    id="ai"
-                    placeholder="A tiger made of neon lines"
-                    value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                  />
-                  <button className="btn" disabled={!prompt.trim() || busy} onClick={gen}>
-                    {busy ? 'Drawing…' : 'Generate'}
-                  </button>
-                </div>
                 {msg && <p className="hint">{msg}</p>}
-                <TextPanel
-                  layer={cur}
-                  fabric={color}
-                  disabled={full}
-                  onAdd={(text, src) => add(src, { kind: 'text', text })}
-                  onChange={(text, src) => put({ src, text })}
-                />
                 {gallery.length > 0 && (
-                  <div className="thumbs" role="group" aria-label="Your pictures">
-                    {gallery.map((u) => (
-                      <button
-                        key={u}
-                        aria-pressed={u === cur?.src}
-                        className={u === cur?.src ? 'on' : ''}
-                        onClick={() => useGallery(u)}
-                      >
-                        <img src={u} alt="One of your pictures" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {cur && cur.kind !== 'text' && (
-                  <button
-                    className="textbtn"
-                    onClick={async () => {
-                      const out = await cutBackground(cur.src);
-                      setGallery((g) => [out, ...g.filter((x) => x !== out)].slice(0, 8));
-                      act({ src: out });
-                    }}
-                  >
-                    Remove the background
-                  </button>
+                  <>
+                    <p className="lbl recent-lbl">Your recent pictures</p>
+                    <div className="thumbs" role="group" aria-label="Your recent pictures">
+                      {gallery.map((u) => (
+                        <button
+                          key={u}
+                          aria-pressed={u === cur?.src}
+                          className={u === cur?.src ? 'on' : ''}
+                          onClick={() => useGallery(u)}
+                          title={cur ? 'Use instead of the selected picture' : 'Add to the ' + view}
+                        >
+                          <img src={u} alt="One of your pictures" />
+                        </button>
+                      ))}
+                    </div>
+                  </>
                 )}
               </li>
               <li className={cur ? '' : 'off'}>
-                <h2>Placement</h2>
-                {cur ? (
-                  <>
+                <h2>Edit the selected picture</h2>
+                {!cur ? (
+                  <p className="mu">
+                    Pictures you add to the {view} show here. You can put up to {MAX_LAYERS} on each side.
+                  </p>
+                ) : (
+                  <div className="editor">
+                    <div className="layer-row" role="group" aria-label={'Pictures on the ' + view}>
+                      {layers.map((l, i) => (
+                        <button
+                          key={l.id}
+                          className={'layer' + (l.id === cur.id ? ' on' : '')}
+                          aria-pressed={l.id === cur.id}
+                          aria-label={'Select picture ' + (i + 1) + ', ' + l.zone}
+                          onClick={() => {
+                            choose(view, l.id);
+                            if (l.kind === 'text') setSource('text');
+                          }}
+                        >
+                          <img src={l.src} alt="" />
+                          <span>{i + 1}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {layers.length > 1 && (
+                      <p className="hint small">Higher numbers sit on top. You can also tap a picture on the garment.</p>
+                    )}
+
+                    <h3>Where</h3>
                     <div className="chips">
                       {zones.map((z) => (
                         <button
                           key={z.k}
                           className={'chip' + (cur.zone === z.k ? ' on' : '')}
+                          aria-pressed={cur.zone === z.k}
                           onClick={() => snap(z)}
                         >
                           {z.k}
                         </button>
                       ))}
                     </div>
-                    <label htmlFor="sz" className="lbl">
-                      Size{' '}
-                      <span className="mu">
-                        about {Math.round(cur.size * CM_PER_UNIT)} cm on the longest side
-                      </span>
-                    </label>
+                    <p className="hint small">Or drag it on the garment.</p>
+
+                    <h3>
+                      <label htmlFor="sz">Size</label>{' '}
+                      <span className="mu">about {Math.round(cur.size * CM_PER_UNIT)} cm on the longest side</span>
+                    </h3>
                     <input
                       id="sz"
                       type="range"
@@ -684,7 +719,12 @@ function Inner({ p, user, openLogin }) {
                       cur.mode === 'print' &&
                       (() => {
                         const q = printQuality(Math.max(pixels.w, pixels.h), cur.size * CM_PER_UNIT);
-                        if (q.level === 'good') return <p id="quality" className="quality good">Sharp at this size.</p>;
+                        if (q.level === 'good')
+                          return (
+                            <p id="quality" className="quality good">
+                              Sharp at this size.
+                            </p>
+                          );
                         return (
                           <p id="quality" className={'quality ' + q.level} role="status">
                             {q.level === 'blurry'
@@ -704,15 +744,8 @@ function Inner({ p, user, openLogin }) {
                           </p>
                         );
                       })()}
-                  </>
-                ) : (
-                  <p className="mu">Add a picture first.</p>
-                )}
-              </li>
-              <li className={cur ? '' : 'off'}>
-                <h2>Finish</h2>
-                {cur ? (
-                  <>
+
+                    <h3>Finish</h3>
                     <div className="finish">
                       <button
                         className={'fin print' + (cur.mode === 'print' ? ' on' : '')}
@@ -731,12 +764,43 @@ function Inner({ p, user, openLogin }) {
                         <span>Raised thread, +Rs. 400</span>
                       </button>
                     </div>
-                    <button className="textbtn danger" onClick={() => remove(cur.id)}>
-                      Remove this picture
-                    </button>
-                  </>
-                ) : (
-                  <p className="mu">Print or embroidery, chosen for each side.</p>
+
+                    <div className="editor-actions">
+                      {cur.kind !== 'text' && (
+                        <button
+                          className="chip"
+                          onClick={async () => {
+                            const out = await cutBackground(cur.src);
+                            setGallery((g) => [out, ...g.filter((x) => x !== out)].slice(0, 8));
+                            act({ src: out });
+                          }}
+                        >
+                          Remove background
+                        </button>
+                      )}
+                      {layers.length > 1 && (
+                        <>
+                          <button
+                            className="chip"
+                            disabled={layers[layers.length - 1].id === cur.id}
+                            onClick={() => reorder(cur.id, 1)}
+                          >
+                            Bring forward
+                          </button>
+                          <button
+                            className="chip"
+                            disabled={layers[0].id === cur.id}
+                            onClick={() => reorder(cur.id, -1)}
+                          >
+                            Send back
+                          </button>
+                        </>
+                      )}
+                      <button className="chip danger" onClick={() => remove(cur.id)}>
+                        Remove picture
+                      </button>
+                    </div>
+                  </div>
                 )}
               </li>
             </ol>

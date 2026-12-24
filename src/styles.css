@@ -1,5 +1,5 @@
 /*
- * Threadwork, "the cutting table".
+ * SKThread, "the cutting table".
  * Indigo cutting mat for anything you look at in 3D, cool pattern paper for everything you read,
  * tailor's-chalk yellow for marks and the one button that matters, a yellow tape measure as the edge.
  */
@@ -377,20 +377,50 @@ input[type='checkbox'] {
   font-size: 0.92rem;
 }
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font: 800 1.9rem/1 var(--display);
   color: var(--indigo);
   text-decoration: none;
   letter-spacing: 0.01em;
 }
-.logo i {
-  font-style: normal;
+/* "SK" on a woven label: stitched all round, like the tag sewn into a collar */
+.logo-tag {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0.2em 0.38em 0.16em;
+  border-radius: 6px;
+  background: var(--indigo);
+  color: var(--chalk);
+  font-size: 0.82em;
+  letter-spacing: 0.04em;
+}
+.logo-tag::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.5px dashed var(--chalk);
+  border-radius: 4px;
+  opacity: 0.85;
+}
+/* "Thread" over a running stitch */
+.logo-word {
   background: linear-gradient(90deg, var(--indigo) 55%, transparent 55%) 0 100% / 9px 2.5px repeat-x;
-  padding-bottom: 3px;
+  padding-bottom: 4px;
 }
 .logo.light {
   color: #fff;
 }
-.logo.light i {
+.logo.light .logo-tag {
+  background: var(--chalk);
+  color: var(--indigo);
+}
+.logo.light .logo-tag::after {
+  border-color: var(--indigo);
+}
+.logo.light .logo-word {
   background-image: linear-gradient(90deg, var(--chalk) 55%, transparent 55%);
 }
 
@@ -885,12 +915,6 @@ details p {
   height: 6px;
   background: repeating-linear-gradient(90deg, var(--chalk) 0 14px, transparent 14px 22px);
   opacity: 0.8;
-}
-.foot .logo {
-  color: #fff;
-}
-.foot .logo i {
-  background-image: linear-gradient(90deg, var(--chalk) 55%, transparent 55%);
 }
 .foot-main {
   display: grid;
@@ -2318,5 +2342,124 @@ html:has(.studio) {
   .sheet .btn,
   .sheet .textbtn {
     display: none !important;
+  }
+}
+
+/* ---------- studio: ways to add, and the selected picture ---------- */
+.sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.source {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border: 1.5px solid var(--seam);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--graphite);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.source:hover,
+.source:focus-within,
+.source.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+}
+.source:focus-visible {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+.source.off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.source input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.source input:disabled {
+  cursor: not-allowed;
+}
+.source-icon {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.source b {
+  font-weight: 600;
+  font-size: 0.98rem;
+}
+.source span {
+  font-size: 0.8rem;
+  color: var(--stone);
+  line-height: 1.3;
+}
+.source-body {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.source-body .lbl {
+  margin-top: 0;
+}
+.source-body .small,
+.editor .small {
+  font-size: 0.82rem;
+  margin: 6px 0 0;
+}
+.recent-lbl {
+  margin: 16px 0 6px;
+}
+.editor h3 {
+  margin: 18px 0 8px;
+  font-family: var(--body);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.editor h3 .mu {
+  font-weight: 400;
+  font-size: 0.88rem;
+}
+.editor .layer-row {
+  margin-bottom: 2px;
+}
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.editor-actions .chip:disabled {
+  opacity: 0.45;
+}
+.chip.danger {
+  color: var(--danger);
+}
+.chip.danger:hover {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+@media (max-width: 380px) {
+  .sources {
+    grid-template-columns: 1fr;
   }
 }

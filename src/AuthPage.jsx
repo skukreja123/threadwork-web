@@ -1,3 +1,4 @@
+import Logo from './Logo';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthForm, useAuth } from './auth';
 import { PATHS } from './shapes';
@@ -20,9 +21,7 @@ export default function AuthPage({ mode }) {
   return (
     <div className="authpage">
       <aside className="authside">
-        <Link to="/" className="logo light">
-          thread<i>work</i>
-        </Link>
+        <Logo light />
         <div>
           <h1>Your picture, placed where you want it.</h1>
           <ul>
@@ -51,9 +50,7 @@ export default function AuthPage({ mode }) {
       </aside>
       <main className="authmain">
         <div className="authwrap">
-          <Link to="/" className="logo mobonly">
-            thread<i>work</i>
-          </Link>
+          <Logo className="mobonly" />
           <AuthForm
             mode={mode}
             onModeChange={(m) => nav('/' + m, { replace: true, state: loc.state })}

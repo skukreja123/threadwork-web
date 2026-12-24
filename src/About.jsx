@@ -61,7 +61,7 @@ export default function About() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'About | Threadwork';
+    document.title = 'About | SKThread';
     return () => {
       document.title = previousTitle;
     };
@@ -97,10 +97,10 @@ export default function About() {
         <div>
           <h2>An idea you can wear.</h2>
           <p>
-            Threadwork is a custom apparel studio where you can choose a garment, place your art,
+            SKThread is a custom apparel studio where you can choose a garment, place your art,
             and select print or embroidery.
           </p>
-          <p className="about-placeholder">[Your story here — share what inspired Threadwork.]</p>
+          <p className="about-placeholder">[Your story here — share what inspired SKThread.]</p>
         </div>
         <div className="about-product box">
           <div className="row c" role="group" aria-label="Product photo side">

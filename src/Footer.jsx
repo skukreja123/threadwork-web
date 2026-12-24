@@ -1,3 +1,4 @@
+import Logo from './Logo';
 import { Link, useNavigate } from 'react-router-dom';
 
 export default function Footer() {
@@ -7,9 +8,7 @@ export default function Footer() {
       <div className="wrap">
         <div className="foot-main">
           <div className="foot-brand">
-            <Link to="/" className="logo">
-              thread<i>work</i>
-            </Link>
+            <Logo light />
             <p>Choose a piece, place your art, and preview it before you order.</p>
           </div>
           <div className="foot-explore">
@@ -37,7 +36,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="foot-bottom">
-          <span>© {new Date().getFullYear()} Threadwork</span>
+          <span>© {new Date().getFullYear()} SKThread</span>
           <span>Custom apparel, designed your way.</span>
         </div>
       </div>

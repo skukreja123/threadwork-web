@@ -79,7 +79,7 @@ export async function buildMockup({ name, pid, sleeve, color, designs, photos })
   g.fillText(name, pad, H + pad + 74);
   g.font = '500 26px "Familjen Grotesk", system-ui, sans-serif';
   g.fillStyle = '#555a6b';
-  const tag = 'Designed on threadwork';
+  const tag = 'Designed on SKThread';
   g.fillText(tag, c.width - pad - g.measureText(tag).width, H + pad + 70);
   return c;
 }

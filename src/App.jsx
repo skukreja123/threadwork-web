@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import Home from './Home';
+import Logo from './Logo';
 import AuthPage from './AuthPage';
 import About from './About';
 import Footer from './Footer';
@@ -27,9 +28,7 @@ function Header() {
     <header className="nav">
       <div className="wrap navin">
         {!authPage && (
-          <Link to="/" className="logo" aria-label="Threadwork home">
-            thread<i>work</i>
-          </Link>
+          <Logo />
         )}
         <nav>
           {home &&

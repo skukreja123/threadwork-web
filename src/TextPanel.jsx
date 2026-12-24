@@ -48,7 +48,7 @@ export default function TextPanel({ layer, fabric, onAdd, onChange, disabled }) 
   return (
     <div className="textpanel">
       <label htmlFor="tx" className="lbl">
-        {editing ? 'Edit the selected text' : 'Or add text'}
+        {editing ? 'Edit the selected text' : 'Your text'}
       </label>
       <textarea
         id="tx"

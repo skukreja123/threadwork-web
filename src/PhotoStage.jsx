@@ -215,10 +215,13 @@ function garmentPixels(px, w, h, bgAt, gc, loose) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4,
         c = ycc(px[i], px[i + 1], px[i + 2]);
-      // close to the garment: brightness within a fold's range, colour (hue) almost the same
+      // close to the garment: brightness within a fold's range (shadows can be much darker than the lit cloth,
+      // never much brighter), colour (hue) almost the same
+      const darker = gc[0] - c[0];
       if (
         fgdist(c, bgAt(x, y)) > (loose ? 9 : 12) &&
-        Math.abs(c[0] - gc[0]) < (loose ? 70 : 58) &&
+        darker < Math.max(loose ? 70 : 58, gc[0] * 0.5) &&
+        darker > -(loose ? 70 : 58) &&
         Math.hypot(c[1] - gc[1], c[2] - gc[2]) < (loose ? 26 : 20)
       )
         m[y * w + x] = 1;

@@ -1944,3 +1944,16 @@ td {
   margin: auto;
   display: block;
 }
+
+/* ---------- a design brought back from last time ---------- */
+.restored {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 0.92rem;
+}
+.restored .textbtn {
+  margin-left: 4px;
+}

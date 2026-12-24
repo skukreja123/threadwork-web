@@ -12,6 +12,35 @@ const products = [
 ];
 let last = null;
 
+// sample orders for the admin pages: about 100 days of trade, made the same way every run
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const names = ['Ayesha Khan', 'Bilal Ahmed', 'Sana Malik', 'Hamza Iqbal', 'Zara Siddiqui', 'Omar Farooq', 'Hira Shah', 'Danish Ali'];
+const STATUSES = ['new', 'in_production', 'shipped', 'delivered', 'cancelled'];
+const adminOrders = Array.from({ length: 150 }, (_, i) => {
+  const p = products[Math.floor(rnd() * products.length)],
+    age = Math.floor(rnd() * rnd() * 100), // more orders lately
+    qty = 1 + Math.floor(rnd() * rnd() * 12),
+    emb = rnd() < 0.3,
+    status = age < 3 ? (rnd() < 0.6 ? 'new' : 'in_production') : age < 8 ? STATUSES[1 + Math.floor(rnd() * 2)] : rnd() < 0.08 ? 'cancelled' : 'delivered';
+  return {
+    id: 'o' + i,
+    code: 'SK-' + String(1000 + i).padStart(6, '0'),
+    product_name: p.name,
+    product_base: p.base,
+    product_image: null,
+    color: rnd() < 0.6 ? '#ffffff' : '#1b1b1f',
+    sleeve: 'short',
+    size: 'M:' + qty,
+    qty,
+    total: (p.price + (emb ? 400 : 0)) * qty,
+    status,
+    created_at: new Date(Date.now() - age * 86400000 - Math.floor(rnd() * 80000000)).toISOString(),
+    customer: { name: names[i % names.length], phone: '0300' + String(1000000 + i * 7919).slice(0, 7), address: 'House ' + (i + 3) + ', Block 4, Karachi' },
+    designs: [{ id: 'd' + i, side: 'front', zone: 'Center chest', method: emb ? 'embroidery' : 'print', x: 0.5, y: 0.4, size: 0.3, image_url: '/fixtures/none.png' }],
+  };
+});
+
 function checkOrder(b) {
   if (!b || !Array.isArray(b.designs) || !b.designs.length) return 'designs missing';
   for (const s of ['front', 'back'])
@@ -33,6 +62,21 @@ http
     if (q.method === 'OPTIONS') return r.end();
     r.setHeader('Content-Type', 'application/json');
     if (q.url === '/api/products') return r.end(JSON.stringify(products));
+    if (q.url === '/api/admin/orders') return r.end(JSON.stringify(adminOrders));
+    if (q.url === '/api/admin/products') return r.end(JSON.stringify(products));
+    if (q.url === '/api/admin/users') return r.end(JSON.stringify([{ id: 'u1', name: 'Test Admin', email: 'admin@example.com', role: 'admin', plan: 'free' }]));
+    if (q.url === '/api/admin/messages') return r.end('[]');
+    const st = /^\/api\/admin\/orders\/(\w+)\/status$/.exec(q.url);
+    if (st && q.method === 'PATCH') {
+      let body = '';
+      q.on('data', (c) => (body += c));
+      q.on('end', () => {
+        const o = adminOrders.find((x) => x.id === st[1]);
+        if (o) o.status = JSON.parse(body).status;
+        r.end('{}');
+      });
+      return;
+    }
     if (q.url === '/__last-order') return r.end(JSON.stringify(last));
     if (q.url === '/api/orders' && q.method === 'POST') {
       let body = '';

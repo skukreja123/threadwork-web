@@ -997,16 +997,18 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
     g.lineWidth = 2;
     g.fill();
     g.stroke();
-    // the polo's collar: two flaps that lie over the neckline, and the placket below them
+    // the polo's collar, as a guide only (it moves nothing): two flaps over the neckline, the placket below
     if (pid === 'polo') {
+      // on a real polo the flaps meet at the bottom of the neckline and their points end just below it
       const n = A.n,
+        low = (n.y0 + n.qy) / 2, // the neckline's lowest point
         flap = (m) => {
           const f = (x, y) => at({ x: m ? 400 - x : x, y });
           return [
             f(n.x0, n.y0),
-            f(n.x0 + 6, n.y0 + 30),
-            f(184, n.qy + 22),
-            f(200, n.qy - 4),
+            f(n.x0 + 4, n.y0 + 16),
+            f(184, low + 7),
+            f(200, low),
             f(200, n.y0 - 6),
           ];
         };
@@ -1022,10 +1024,10 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
       }
       g.beginPath();
       [
-        [190, n.qy - 2],
-        [190, 168],
-        [210, 168],
-        [210, n.qy - 2],
+        [192, low + 2],
+        [192, 166],
+        [208, 166],
+        [208, low + 2],
       ].forEach(([x, y], i) => (i ? g.lineTo(...at({ x, y })) : g.moveTo(...at({ x, y }))));
       g.stroke();
     }

@@ -115,7 +115,8 @@ function buildGeometry(z, f, d) {
       // then a ring of directions: a vertex left off the outline makes a sawtooth along the edge.
       const L0 = Math.hypot(dx, dy),
         dirs = L0 ? [[dx / L0, dy / L0]] : [];
-      for (let t = 0; t < 16; t++) dirs.push([Math.cos((t * Math.PI) / 8), Math.sin((t * Math.PI) / 8)]);
+      for (let t = 0; t < 16; t++)
+        dirs.push([Math.cos((t * Math.PI) / 8), Math.sin((t * Math.PI) / 8)]);
       let best = null;
       for (const [ux, uy] of dirs) {
         let lo = 0,
@@ -144,11 +145,18 @@ function buildGeometry(z, f, d) {
   for (const [k, x, y] of rim) {
     const i = k % W,
       j = (k / W) | 0;
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [a, b] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
       const q = (j + b) * W + i + a;
       if (i + a < 0 || i + a >= W || j + b < 0 || j + b >= H || !f.mask[q]) continue;
       const v = new THREE.Vector3(nr.getX(q), nr.getY(q), nr.getZ(q));
-      v.normalize().add(new THREE.Vector3(x, y, 0).multiplyScalar(0.35)).normalize();
+      v.normalize()
+        .add(new THREE.Vector3(x, y, 0).multiplyScalar(0.35))
+        .normalize();
       nr.setXYZ(q, v.x, v.y, v.z);
     }
   }
@@ -216,7 +224,8 @@ function shapeFor(d) {
 
 /** A side's pictures, bottom to top. A side can hold one design object (the home page) or a list of layers. */
 export const layersOf = (v) => (!v ? [] : Array.isArray(v) ? v : [{ id: 'one', ...v }]);
-const layerKey = (l) => [l.id, l.x, l.y, l.size, l.mode, l.src && l.src.length, l.src && l.src.slice(-24)].join('|');
+const layerKey = (l) =>
+  [l.id, l.x, l.y, l.size, l.mode, l.src && l.src.length, l.src && l.src.slice(-24)].join('|');
 
 export default function Shirt3D({
   pid,
@@ -238,7 +247,11 @@ export default function Shirt3D({
   const [imgs, setImgs] = useState({});
   D.current = { designs, view, onDrag, onResize, onPick, onFacing, onLost, animate, color, imgs };
   // pictures by address, loaded once each; the list changes only when a picture is added, swapped or removed
-  const srcs = [...new Set([...layersOf(designs.front), ...layersOf(designs.back)].map((l) => l.src).filter(Boolean))],
+  const srcs = [
+      ...new Set(
+        [...layersOf(designs.front), ...layersOf(designs.back)].map((l) => l.src).filter(Boolean)
+      ),
+    ],
     srcKey = srcs.map((x) => x.length + x.slice(-24)).join(',');
   useEffect(() => {
     let live = true;
@@ -701,7 +714,7 @@ export default function Shirt3D({
       const dz = q.onResize && overDesign(hh);
       if (!dz) return;
       e.preventDefault();
-      q.onResize(hh.side, Math.max(30, Math.min(200, dz.size - Math.sign(e.deltaY) * 6)), dz.id);
+      q.onResize(hh.side, Math.max(16, Math.min(200, dz.size - Math.sign(e.deltaY) * 6)), dz.id);
     };
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;

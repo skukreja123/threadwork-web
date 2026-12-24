@@ -224,3 +224,26 @@ test('a picture taken from a photo: the subject is cut out in the browser, and t
   await page.getByRole('button', { name: 'Use this design' }).click();
   await expect(page.locator('.layer')).toHaveCount(1);
 });
+
+test('polos offer small pictures on the collar tips; t-shirts have no collar spot', async ({
+  page,
+}) => {
+  await page.goto('/design/p-polo');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
+  await page.getByRole('button', { name: 'Left collar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Left collar', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.getByText(/about 5 cm on the longest side/)).toBeVisible();
+  await page.goto('/design/p-tee');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
+  await expect(page.getByRole('button', { name: 'Center chest', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Left collar', exact: true })).toHaveCount(0);
+});

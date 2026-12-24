@@ -107,14 +107,18 @@ const asLayers = (ds) => {
   return o;
 };
 
+/** The smallest a picture can be, about 4 cm: small enough for a collar tip or a tiny logo. */
+const MIN_SIZE = 16;
 const sizeFor = (k) =>
-  k.includes('sleeve')
-    ? 44
-    : k.includes('collar')
-      ? 40
-      : /shoulder|chest/i.test(k) && k !== 'Center chest'
-        ? 56
-        : 90;
+  /^(Left|Right) collar$/.test(k)
+    ? 20 // about 5 cm: a collar tip is small
+    : k.includes('sleeve')
+      ? 44
+      : k.includes('collar')
+        ? 40
+        : /shoulder|chest/i.test(k) && k !== 'Center chest'
+          ? 56
+          : 90;
 
 function Inner({ p, user, openLogin }) {
   const nav = useNavigate(),
@@ -428,6 +432,7 @@ function Inner({ p, user, openLogin }) {
         err={err}
         onSubmit={submit}
         onBack={() => setStep('design')}
+        photos={{ front: p.imageUrl, back: p.backImageUrl }}
       />
     );
   }
@@ -778,7 +783,7 @@ function Inner({ p, user, openLogin }) {
                     <input
                       id="sz"
                       type="range"
-                      min="30"
+                      min={MIN_SIZE}
                       max="200"
                       value={cur.size}
                       onChange={(e) => put({ size: +e.target.value })}
@@ -809,7 +814,9 @@ function Inner({ p, user, openLogin }) {
                               <button
                                 className="textbtn"
                                 onClick={() =>
-                                  put({ size: Math.max(30, Math.floor(q.sharpCm / CM_PER_UNIT)) })
+                                  put({
+                                    size: Math.max(MIN_SIZE, Math.floor(q.sharpCm / CM_PER_UNIT)),
+                                  })
                                 }
                               >
                                 Make it {q.sharpCm} cm

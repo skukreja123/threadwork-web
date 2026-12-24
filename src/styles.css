@@ -3343,6 +3343,12 @@ html:has(.studio) {
   width: 100%;
   height: auto;
 }
+.co-draw figure.photo img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
 .co-draw figcaption {
   color: rgba(255, 255, 255, 0.8);
   font-size: 0.82rem;

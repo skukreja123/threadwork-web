@@ -11,7 +11,7 @@ import { pathFor } from './shapes';
 export const GW = 400,
   GH = 440;
 
-const pointsOf = (d) => [...d.matchAll(/[ML](\d+) (\d+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+export const pointsOf = (d) => [...d.matchAll(/[ML](\d+) (\d+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
 
 /** The neckline of a path: its two shoulder corners and how deep the front scoop goes. */
 export function neckOf(d) {

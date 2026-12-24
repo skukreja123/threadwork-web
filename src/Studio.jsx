@@ -4,6 +4,7 @@ import Safe3D, { canWebGL } from './Safe3D';
 import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
 import {
+  CM_PER_UNIT,
   COLORS,
   COLOR_NAMES,
   MAX_PIECES,
@@ -24,7 +25,6 @@ import { useAuth } from './auth';
 import { clearDraft, loadDraft, saveDraft } from './draft';
 import { useHistory } from './history';
 
-const CM_PER_UNIT = 0.27; // a size M body is about 190 garment units, or 52 cm, across
 
 export default function Studio() {
   const { id } = useParams(),

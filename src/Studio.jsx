@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Shirt3D from './Shirt3D';
+import Safe3D, { canWebGL } from './Safe3D';
+import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
 import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './shapes';
 import DesignPicker from './DesignPicker';
@@ -66,7 +67,8 @@ function Inner({ p, user, openLogin }) {
   const [color, setColor] = useState(COLORS.includes(p.color) ? p.color : COLORS[0]),
     [sleeve, setSleeve] = useState('short'),
     [view, setView] = useState('front'),
-    [main, setMain] = useState('3d');
+    [main, setMain] = useState('3d'),
+    [no3d, setNo3d] = useState(() => !canWebGL()); // this device can't show 3D: the photo leads
   const [designs, setDesigns] = useState({ front: null, back: null }),
     [gallery, setGallery] = useState([]),
     [prompt, setPrompt] = useState(''),
@@ -118,7 +120,8 @@ function Inner({ p, user, openLogin }) {
     photo = photoOf(view);
   useEffect(() => {
     if (!photo && main === 'photo') setMain('3d');
-  }, [photo, main]);
+    else if (photo && no3d && main !== 'photo') setMain('photo');
+  }, [photo, main, no3d]);
 
   const [pick, setPick] = useState(null); // a photo of a garment to take a design from
   const put = (patch) => setDesigns((d) => ({ ...d, [view]: { ...d[view], ...patch } }));
@@ -254,7 +257,14 @@ function Inner({ p, user, openLogin }) {
         </div>
         <div className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}>
           <div className="v3d">
-            <Shirt3D
+            <Safe3D
+              fallback={
+                <div className="flat-fallback">
+                  <Flat pid={pid} color={color} sleeve={sl} side={view} design={cur} />
+                  <p>3D isn’t available on this device, so this is a flat preview.</p>
+                </div>
+              }
+              onFail={() => setNo3d(true)}
               pid={pid}
               color={color}
               sleeve={sleeve}
@@ -264,7 +274,7 @@ function Inner({ p, user, openLogin }) {
               onResize={resize}
               onFacing={setView}
             />
-            {main === 'photo' && photo && (
+            {main === 'photo' && photo && !no3d && (
               <button className="swap" onClick={() => setMain('3d')}>
                 Show 3D larger
               </button>
@@ -294,11 +304,15 @@ function Inner({ p, user, openLogin }) {
           )}
         </div>
         <p className="mat-hint">
-          {cur
-            ? 'Drag the picture to place it. Scroll over it to resize. Drag the fabric to turn the ' +
-              p.name.toLowerCase() +
-              '.'
-            : 'Drag to turn the ' + p.name.toLowerCase() + '. Add a picture to start.'}
+          {no3d
+            ? cur
+              ? 'Drag the picture on the photo to place it.'
+              : 'Add a picture to start.'
+            : cur
+              ? 'Drag the picture to place it. Scroll over it to resize. Drag the fabric to turn the ' +
+                p.name.toLowerCase() +
+                '.'
+              : 'Drag to turn the ' + p.name.toLowerCase() + '. Add a picture to start.'}
         </p>
       </section>
 

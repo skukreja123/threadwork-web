@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Safe3D, { canWebGL } from './Safe3D';
 import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
-import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './shapes';
+import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, printQuality, zonesFor } from './shapes';
 import DesignPicker from './DesignPicker';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
@@ -51,6 +51,19 @@ export default function Studio() {
   return <Inner key={p.id} p={p} user={user} openLogin={openLogin} />;
 }
 
+/** The pixel size of a picture, once it has loaded. */
+function usePixels(src) {
+  const [px, setPx] = useState(null);
+  useEffect(() => {
+    setPx(null);
+    if (!src) return;
+    const im = new Image();
+    im.onload = () => setPx({ src, w: im.naturalWidth, h: im.naturalHeight });
+    im.src = src;
+  }, [src]);
+  return px && px.src === src ? px : null;
+}
+
 const sizeFor = (k) =>
   k.includes('sleeve')
     ? 44
@@ -79,6 +92,7 @@ function Inner({ p, user, openLogin }) {
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
   const fits = useRef({});
+  const pixels = usePixels(designs[view]?.src);
 
   // the work in progress is kept in the browser: a refresh or a closed tab brings it back
   const draftKey = 'studio:' + p.id,
@@ -371,7 +385,13 @@ function Inner({ p, user, openLogin }) {
                     accept="image/*"
                     onChange={async (e) => {
                       const fl = e.target.files[0];
-                      if (fl) add(await fileToDataUrl(fl));
+                      if (fl)
+                        try {
+                          setMsg('');
+                          add(await fileToDataUrl(fl));
+                        } catch (er) {
+                          setMsg(er.message);
+                        }
                       e.target.value = '';
                     }}
                   />
@@ -384,7 +404,13 @@ function Inner({ p, user, openLogin }) {
                     accept="image/*"
                     onChange={async (e) => {
                       const fl = e.target.files[0];
-                      if (fl) setPick(await fileToDataUrl(fl));
+                      if (fl)
+                        try {
+                          setMsg('');
+                          setPick(await fileToDataUrl(fl));
+                        } catch (er) {
+                          setMsg(er.message);
+                        }
                       e.target.value = '';
                     }}
                   />
@@ -467,7 +493,32 @@ function Inner({ p, user, openLogin }) {
                       max="200"
                       value={cur.size}
                       onChange={(e) => put({ size: +e.target.value })}
+                      aria-describedby="quality"
                     />
+                    {pixels &&
+                      cur.mode === 'print' &&
+                      (() => {
+                        const q = printQuality(Math.max(pixels.w, pixels.h), cur.size * CM_PER_UNIT);
+                        if (q.level === 'good') return <p id="quality" className="quality good">Sharp at this size.</p>;
+                        return (
+                          <p id="quality" className={'quality ' + q.level} role="status">
+                            {q.level === 'blurry'
+                              ? 'This picture will look blurry at this size. '
+                              : 'This picture may look a little soft at this size. '}
+                            {q.sharpCm >= 4
+                              ? `It prints sharp up to about ${q.sharpCm} cm, or upload a bigger version.`
+                              : 'Upload a bigger version of it.'}
+                            {q.sharpCm >= 4 && (
+                              <button
+                                className="textbtn"
+                                onClick={() => put({ size: Math.max(30, Math.floor(q.sharpCm / CM_PER_UNIT)) })}
+                              >
+                                Make it {q.sharpCm} cm
+                              </button>
+                            )}
+                          </p>
+                        );
+                      })()}
                   </>
                 ) : (
                   <p className="mu">Add a picture first.</p>

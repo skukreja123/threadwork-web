@@ -583,7 +583,7 @@ function Inner({ p, user, openLogin }) {
                     />
                     <Icon k="photo" />
                     <b>From a photo</b>
-                    <span>A design you saw on a shirt</span>
+                    <span>A design, logo or subject from any photo</span>
                   </label>
                   <button
                     className={'source' + (source === 'text' ? ' on' : '')}

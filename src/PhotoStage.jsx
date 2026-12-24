@@ -510,6 +510,40 @@ export const photoPercent = (f, x, y) => {
 };
 
 /** Paints the picture onto the photo: wrapped round the body, shaded by the photo's folds, cut to the garment. */
+const loadImg = (src) =>
+  new Promise((ok) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = src;
+  });
+
+/**
+ * One side of the garment as the customer will get it: the product photo in the chosen colour (a real colour photo
+ * if there is one, otherwise dyed) with the pictures on it. Returns a canvas, or null without a usable photo.
+ */
+export async function photoMockup({ photo, pid, sleeve, color, layers }) {
+  if (!photo) return null;
+  const alt = color && colourPhoto(photo, color),
+    url = alt || photo,
+    img = await loadImg(imgSrc(url).split('#')[0]);
+  if (!img) return null;
+  const sl = pid === 'hoodie' ? 'full' : sleeve,
+    f = fitPhoto(img, pid, sl, url),
+    shown = !alt && color ? recolorPhoto(img, f, color) || img : img,
+    imgs = {};
+  for (const l of layers) if (l.src && !imgs[l.src]) imgs[l.src] = await loadImg(l.src);
+  const c = document.createElement('canvas');
+  paintPhoto(
+    c,
+    shown,
+    layers.map((d) => ({ d, img: imgs[d.src] })),
+    f
+  );
+  return c;
+}
+
 /** Paints the photo and each layer on it, bottom to top. Returns each drawn layer's box, for dragging. */
 function paintPhoto(canvas, photo, layers, f) {
   const W = f.W,

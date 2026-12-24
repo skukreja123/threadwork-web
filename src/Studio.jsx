@@ -18,6 +18,7 @@ import {
 } from './shapes';
 import DesignPicker from './DesignPicker';
 import TextPanel from './TextPanel';
+import { buildMockup, toBlob } from './mockup';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 import { clearDraft, loadDraft, saveDraft } from './draft';
@@ -229,6 +230,40 @@ function Inner({ p, user, openLogin }) {
     price = unit * qty,
     has = all.length > 0;
 
+  // a picture of the design to keep, or to send to friends before buying
+  const [saving, setSaving] = useState(false),
+    canShare = typeof navigator !== 'undefined' && !!navigator.canShare;
+  const mockup = async (share) => {
+    setSaving(true);
+    try {
+      const c = await buildMockup({
+        name: p.name,
+        pid,
+        sleeve: sl,
+        color,
+        designs,
+        photos: { front: p.imageUrl, back: p.backImageUrl },
+      });
+      const blob = c && (await toBlob(c));
+      if (!blob) throw new Error('Add a picture first.');
+      const file = new File([blob], p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-design.jpg', {
+        type: 'image/jpeg',
+      });
+      if (share && navigator.canShare && navigator.canShare({ files: [file] }))
+        await navigator.share({ files: [file], title: p.name, text: 'My design for the ' + p.name });
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(file);
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') setMsg('The image could not be made. ' + e.message);
+    }
+    setSaving(false);
+  };
+
   const gen = async () => {
     if (!user) return openLogin();
     setBusy(true);
@@ -337,6 +372,16 @@ function Inner({ p, user, openLogin }) {
           </Link>
           <h1>{p.name}</h1>
           <div className="mat-tools">
+            <div className="seg undo" role="group" aria-label="Save or share">
+              <button onClick={() => mockup(false)} disabled={!has || saving}>
+                {saving ? 'Making image…' : 'Save image'}
+              </button>
+              {canShare && (
+                <button onClick={() => mockup(true)} disabled={!has || saving}>
+                  Share
+                </button>
+              )}
+            </div>
             <div className="seg undo" role="group" aria-label="History">
               <button onClick={hist.undo} disabled={!hist.canUndo} title="Undo (Ctrl+Z)">
                 Undo

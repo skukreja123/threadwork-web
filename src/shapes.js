@@ -52,6 +52,14 @@ export function zonesFor(pid, sleeve, view) {
       { k: 'Right chest', x: 155, y: 140 },
       { k: 'Left shoulder', x: 255, y: 92 },
       { k: 'Right shoulder', x: 145, y: 92 },
+      // the polo's collar flaps: the 3D collar takes its look from the front artwork, so a small picture here
+      // sits on the collar itself (wearer's left is the viewer's right, as with the chest)
+      ...(pid === 'polo'
+        ? [
+            { k: 'Left collar', x: 245, y: 81 },
+            { k: 'Right collar', x: 155, y: 81 },
+          ]
+        : []),
       ...sl,
     ];
   return [

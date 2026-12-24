@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Flat from './Flat';
+import { photoMockup } from './PhotoStage';
 import { COLOR_NAMES, MAX_PIECES, SIZES, SIZE_CHART, SLEEVE_NAMES, pieces } from './shapes';
 
 /*
@@ -34,11 +35,32 @@ export default function Checkout({
   err,
   onSubmit,
   onBack,
+  photos = {},
 }) {
   const [seen, setSeen] = useState({}), // fields the customer has left, so errors show only after that
     [tried, setTried] = useState(false),
     [sending, setSending] = useState(false),
-    [remember, setRemember] = useState(() => !!recall());
+    [remember, setRemember] = useState(() => !!recall()),
+    [shots, setShots] = useState({}); // each side's design on the real product photo, as an image
+
+  // the same picture the studio showed: the design on the product photo, in the chosen colour
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      for (const s of ['front', 'back']) {
+        if (!designs[s].length || !photos[s]) continue;
+        const c = await photoMockup({
+          photo: photos[s],
+          pid,
+          sleeve,
+          color,
+          layers: designs[s],
+        }).catch(() => null);
+        if (live && c) setShots((x) => ({ ...x, [s]: c.toDataURL('image/jpeg', 0.88) }));
+      }
+    })();
+    return () => (live = false);
+  }, [designs, photos.front, photos.back, pid, sleeve, color]);
 
   // details saved on this device last time fill in empty fields; nothing is saved without the tick
   useEffect(() => {
@@ -251,8 +273,12 @@ export default function Checkout({
           <h2 id="co-sum-h">Your order</h2>
           <div className="co-draw">
             {(sidesUsed.length ? sidesUsed : ['front']).map((s) => (
-              <figure key={s}>
-                <Flat pid={pid} color={color} sleeve={sleeve} side={s} design={designs[s]} />
+              <figure key={s} className={shots[s] ? 'photo' : ''}>
+                {shots[s] ? (
+                  <img src={shots[s]} alt={`Your design on the ${s} of the ${p.name}`} />
+                ) : (
+                  <Flat pid={pid} color={color} sleeve={sleeve} side={s} design={designs[s]} />
+                )}
                 <figcaption>{s === 'front' ? 'Front' : 'Back'}</figcaption>
               </figure>
             ))}

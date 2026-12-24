@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Flat from './Flat';
 import { imgSrc } from './api';
-import { COLOR_NAMES } from './shapes';
+import { COLOR_NAMES, SLEEVE_NAMES } from './shapes';
 import { PRINT_DPI, download, loadImg, placement, printFile } from './printSheet';
 
 /** Orders from before the layers change stored positions from 0 to 1. */
@@ -54,7 +54,8 @@ export default function ProductionSheet({ order: x, onClose }) {
           <div>
             <h2 id="sheet-title">Production sheet {x.code}</h2>
             <p>
-              {x.product_name}, {COLOR_NAMES[x.color] || x.color}, {sleeve} sleeves
+              {x.product_name}, {COLOR_NAMES[x.color] || x.color},{' '}
+              {(SLEEVE_NAMES[sleeve] || sleeve + ' sleeves').toLowerCase()}
               <br />
               Sizes: <b>{x.size}</b>, {x.qty} piece{x.qty > 1 ? 's' : ''}
               {x.customer.note && (
@@ -76,7 +77,8 @@ export default function ProductionSheet({ order: x, onClose }) {
         </header>
         {sides.map(({ side, layers }) => {
           const items = layers.map((l) => ({ l, img: imgs[l.src] })),
-            file = ready && printFile(items);
+            file = ready && printFile(items, 'print'),
+            stitch = ready && printFile(items, 'embroidery');
           return (
             <section key={side} className="sheet-side">
               <div className="sheet-draw">
@@ -93,6 +95,9 @@ export default function ProductionSheet({ order: x, onClose }) {
                       <th scope="col">Size (cm)</th>
                       <th scope="col">Top edge below collar</th>
                       <th scope="col">Centre</th>
+                      <th scope="col">
+                        <span className="sr">Download</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -116,29 +121,61 @@ export default function ProductionSheet({ order: x, onClose }) {
                                 : `${m.across} cm to the wearer’s ${m.wearer}`
                               : '…'}
                           </td>
+                          <td>
+                            {img && (
+                              <button
+                                className="textbtn"
+                                onClick={() =>
+                                  download(
+                                    printFile([{ l, img }], l.mode === 'embroidery' ? 'embroidery' : 'print'),
+                                    `${x.code}-${side}-${i + 1}-${l.mode === 'embroidery' ? 'embroidery' : 'print'}-${m.w}x${m.h}cm.png`
+                                  )
+                                }
+                              >
+                                Download
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
                 <p className="hint small">
-                  Sizes for a size M garment. The collar is the centre of the {side} neckline. Click a picture to
-                  download the original.
+                  Sizes for a size M garment. The collar is the centre of the {side} neckline. Download gives
+                  that picture at its real size; click a picture for the file the customer uploaded.
                 </p>
-                {file && (
-                  <button
-                    className="btn ghost"
-                    onClick={() => download(file, `${x.code}-${side}-print-${PRINT_DPI}dpi.png`)}
-                  >
-                    Download {side} print file
-                  </button>
-                )}
-                {file && (
-                  <span className="hint small">
-                    {' '}
-                    All printed pictures at real size and spacing, {PRINT_DPI} dpi, transparent.
-                  </span>
-                )}
+                <div className="sheet-files">
+                  {file && (
+                    <p>
+                      <button
+                        className="btn ghost"
+                        onClick={() => download(file, `${x.code}-${side}-print-${PRINT_DPI}dpi.png`)}
+                      >
+                        Download {side} print file
+                      </button>{' '}
+                      <span className="hint small">
+                        All printed pictures at real size and spacing, {PRINT_DPI} dpi, transparent.
+                      </span>
+                    </p>
+                  )}
+                  {stitch && (
+                    <p>
+                      <button
+                        className="btn ghost"
+                        onClick={() =>
+                          download(stitch, `${x.code}-${side}-embroidery-artwork-${PRINT_DPI}dpi.png`)
+                        }
+                      >
+                        Download {side} embroidery artwork
+                      </button>{' '}
+                      <span className="hint small">
+                        For the digitiser: the embroidered pictures at real size and spacing, {PRINT_DPI} dpi.
+                        The machine needs it turned into a stitch file (.DST or .PES) first.
+                      </span>
+                    </p>
+                  )}
+                </div>
               </div>
             </section>
           );

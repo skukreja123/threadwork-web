@@ -3063,3 +3063,6 @@ html:has(.studio) {
     grid-template-columns: 1fr;
   }
 }
+.sheet-files p {
+  margin: 12px 0 0;
+}

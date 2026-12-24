@@ -133,10 +133,15 @@ test('without 3D, the studio still works with a flat preview', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Continue to delivery' })).toBeEnabled();
 });
 
-test('the admin overview shows the figures, the chart and the orders behind them', async ({ page }) => {
+test('the admin overview shows the figures, the chart and the orders behind them', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     localStorage.setItem('tw-token', 'test-token');
-    localStorage.setItem('tw-user', JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' }));
+    localStorage.setItem(
+      'tw-user',
+      JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' })
+    );
   });
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
@@ -149,10 +154,35 @@ test('the admin overview shows the figures, the chart and the orders behind them
   // the pipeline opens the matching orders
   await page.locator('.pipelist button', { hasText: 'Delivered' }).click();
   await expect(page.getByRole('heading', { name: 'Orders' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Delivered/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Delivered/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   const n = await page.locator('article.order').count();
   expect(n).toBeGreaterThan(0);
   await page.getByPlaceholder('Search by order, name, phone or product').fill('SK-001000');
   await page.getByRole('button', { name: /^All/ }).click();
   await expect(page.locator('article.order')).toHaveCount(1);
+});
+
+test('the production sheet gives embroidery artwork as well as print files', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem(
+      'tw-user',
+      JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' })
+    );
+  });
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Orders' }).click();
+  const emb = page.locator('article.order', { hasText: 'embroidery' }).first();
+  await emb.getByRole('button', { name: 'Production sheet' }).click();
+  const button = page.getByRole('button', { name: 'Download front embroidery artwork' });
+  await expect(button).toBeVisible();
+  const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  expect(file.suggestedFilename()).toMatch(/front-embroidery-artwork-150dpi\.png$/);
+  // and each picture on its own
+  await expect(
+    page.locator('.sheet').getByRole('button', { name: 'Download', exact: true }).first()
+  ).toBeVisible();
 });

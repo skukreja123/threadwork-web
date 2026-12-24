@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy } from 'react';
+import { Component, Suspense, lazy, useEffect, useState } from 'react';
 
 /*
   The 3D garment, with a way out. Some phones, old laptops and locked-down work computers can't run WebGL, and a
@@ -6,6 +6,34 @@ import { Component, Suspense, lazy } from 'react';
   instead of an empty box, and onFail tells the page so it can lean on the real photo.
 */
 const Shirt3D = lazy(() => import('./Shirt3D'));
+const Model3D = lazy(() => import('./Model3D'));
+
+/*
+  Real garment models: public/models/models.json names a .glb file for each product that has one, for example
+  { "tee": "tee.glb", "tee-long": "tee-long.glb", "hoodie": "hoodie.glb" }. "-long" is the full-sleeve version.
+  Products without a model use the generated shirt.
+*/
+let list = null;
+const modelList = () =>
+  (list =
+    list ||
+    fetch('/models/models.json')
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({})));
+export function useModelUrl(pid, sleeve) {
+  const [url, setUrl] = useState(undefined); // undefined while the list loads, null without a model
+  useEffect(() => {
+    let live = true;
+    modelList().then((l) => {
+      if (!live) return;
+      const long = pid === 'hoodie' || sleeve === 'full',
+        file = long ? l[pid + '-long'] || (pid === 'hoodie' ? l.hoodie : null) : l[pid];
+      setUrl(file ? '/models/' + file : null);
+    });
+    return () => (live = false);
+  }, [pid, sleeve]);
+  return url;
+}
 
 let ok = null;
 /**
@@ -47,11 +75,19 @@ class Boundary extends Component {
 }
 
 export default function Safe3D({ fallback, onFail, ...props }) {
+  const url = useModelUrl(props.pid, props.sleeve),
+    [broken, setBroken] = useState(null); // a model file that failed: use the generated shirt
   if (!canWebGL()) return fallback;
+  if (url === undefined) return fallback;
+  const model = url && url !== broken;
   return (
-    <Boundary fallback={fallback} onFail={onFail}>
+    <Boundary key={model ? url : 'shirt'} fallback={fallback} onFail={onFail}>
       <Suspense fallback={fallback}>
-        <Shirt3D {...props} onLost={onFail} />
+        {model ? (
+          <Model3D {...props} url={url} onLost={onFail} onFail={() => setBroken(url)} />
+        ) : (
+          <Shirt3D {...props} onLost={onFail} />
+        )}
       </Suspense>
     </Boundary>
   );

@@ -205,3 +205,23 @@ export function cutBackground(src) {
 }
 /** Old name, kept so nothing that still calls it breaks. */
 export const removeWhite = cutBackground;
+
+/**
+ * Sizes and approximate garment measurements in cm, measured flat: chest from armpit to armpit, and length from
+ * the highest point of the shoulder to the hem. Replace with your supplier's exact numbers.
+ */
+export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+export const SIZE_CHART = {
+  tee: [[48, 69], [51, 72], [54, 74], [57, 76], [60, 78]],
+  polo: [[49, 70], [52, 72], [55, 74], [58, 76], [61, 78]],
+  drop: [[56, 70], [59, 72], [62, 74], [65, 76], [68, 78]],
+  hoodie: [[53, 68], [56, 70], [59, 72], [62, 74], [65, 76]],
+  wtop: [[44, 60], [47, 62], [50, 64], [53, 66], [56, 68]],
+};
+export const MAX_PIECES = 500;
+/** How the size mix is written on the order: one size alone ("M"), or each size with its count ("S:2, M:5"). */
+export const sizeLabel = (sizes) => {
+  const used = SIZES.filter((k) => sizes[k] > 0);
+  return used.length === 1 ? used[0] : used.map((k) => k + ':' + sizes[k]).join(', ');
+};
+export const pieces = (sizes) => SIZES.reduce((n, k) => n + (sizes[k] || 0), 0);

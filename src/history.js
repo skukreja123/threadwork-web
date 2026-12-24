@@ -54,6 +54,17 @@ export function useHistory(value, setValue, { pause = 350, limit = 60 } = {}) {
     go(future.current[future.current.length - 1]);
     future.current = future.current.slice(0, -1);
   }, [value, limit]); // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * Call before a separate action (adding, removing, reordering): whatever was still settling becomes its own
+   * step first, so two quick actions are two undos. Drags and sliders don't call this, so they stay one step.
+   */
+  const checkpoint = useCallback(() => {
+    if (value === last.current) return;
+    clearTimeout(timer.current);
+    past.current = [...past.current, last.current].slice(-limit);
+    future.current = [];
+    last.current = value;
+  }, [value, limit]);
   /** Sets the value without making an undo step, and forgets the history (used when a saved design comes back). */
   const reset = useCallback((v) => {
     clearTimeout(timer.current);
@@ -82,6 +93,7 @@ export function useHistory(value, setValue, { pause = 350, limit = 60 } = {}) {
     undo,
     redo,
     reset,
+    checkpoint,
     canUndo: value !== last.current || past.current.length > 0,
     canRedo: future.current.length > 0,
   };

@@ -178,6 +178,11 @@ function Inner({ p, user, openLogin }) {
   const edit = (side, id, patch) =>
     setDesigns((d) => ({ ...d, [side]: d[side].map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
   const put = (patch) => cur && edit(view, cur.id, patch);
+  /** A separate action: its own undo step (see useHistory). */
+  const act = (patch) => {
+    hist.checkpoint();
+    put(patch);
+  };
   const full = layers.length >= MAX_LAYERS;
   /** A new picture goes on as a new layer, at the first placement that's still free. */
   const add = (src, extra = null) => {
@@ -186,6 +191,7 @@ function Inner({ p, user, openLogin }) {
       setMsg(`A side holds up to ${MAX_LAYERS} pictures. Remove one to add another.`);
       return;
     }
+    hist.checkpoint();
     const taken = new Set(layers.map((l) => l.zone)),
       z =
         zones.find((x) => (x.k === 'Center chest' || x.k === 'Upper back') && !taken.has(x.k)) ||
@@ -202,9 +208,10 @@ function Inner({ p, user, openLogin }) {
     setSel((s) => ({ ...s, [view]: id }));
   };
   /** A picture from the gallery swaps the edited layer's picture, or goes on as a new layer. */
-  const useGallery = (src) => (cur ? put({ src }) : add(src));
-  const remove = (id) => setDesigns((d) => ({ ...d, [view]: d[view].filter((l) => l.id !== id) }));
+  const useGallery = (src) => (cur ? act({ src }) : add(src));
+  const remove = (id) => hist.checkpoint() || setDesigns((d) => ({ ...d, [view]: d[view].filter((l) => l.id !== id) }));
   const reorder = (id, by) =>
+    hist.checkpoint() ||
     setDesigns((d) => {
       const ls = [...d[view]],
         i = ls.findIndex((l) => l.id === id),
@@ -214,7 +221,7 @@ function Inner({ p, user, openLogin }) {
       return { ...d, [view]: ls };
     });
   const choose = (side, id) => setSel((s) => ({ ...s, [side]: id }));
-  const snap = (z) => put({ x: z.x, y: z.y, zone: z.k, size: sizeFor(z.k) });
+  const snap = (z) => act({ x: z.x, y: z.y, zone: z.k, size: sizeFor(z.k) });
   const move = (side, x, y, id) => {
     const l = designs[side].find((q) => q.id === id) || designs[side][designs[side].length - 1];
     if (l) edit(side, l.id, { x, y, zone: 'Custom position' });
@@ -636,7 +643,7 @@ function Inner({ p, user, openLogin }) {
                     onClick={async () => {
                       const out = await cutBackground(cur.src);
                       setGallery((g) => [out, ...g.filter((x) => x !== out)].slice(0, 8));
-                      put({ src: out });
+                      act({ src: out });
                     }}
                   >
                     Remove the background
@@ -710,7 +717,7 @@ function Inner({ p, user, openLogin }) {
                       <button
                         className={'fin print' + (cur.mode === 'print' ? ' on' : '')}
                         aria-pressed={cur.mode === 'print'}
-                        onClick={() => put({ mode: 'print' })}
+                        onClick={() => act({ mode: 'print' })}
                       >
                         <b>Print</b>
                         <span>Smooth ink, any picture</span>
@@ -718,7 +725,7 @@ function Inner({ p, user, openLogin }) {
                       <button
                         className={'fin emb' + (cur.mode === 'embroidery' ? ' on' : '')}
                         aria-pressed={cur.mode === 'embroidery'}
-                        onClick={() => put({ mode: 'embroidery' })}
+                        onClick={() => act({ mode: 'embroidery' })}
                       >
                         <b>Embroidery</b>
                         <span>Raised thread, +Rs. 400</span>

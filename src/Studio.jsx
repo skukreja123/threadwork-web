@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Safe3D, { canWebGL } from './Safe3D';
 import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
@@ -7,9 +7,6 @@ import {
   CM_PER_UNIT,
   COLORS,
   COLOR_NAMES,
-  MAX_PIECES,
-  SIZES,
-  SIZE_CHART,
   cutBackground,
   fileToDataUrl,
   pieces,
@@ -20,6 +17,7 @@ import {
   SLEEVE_STYLES,
 } from './shapes';
 import DesignPicker from './DesignPicker';
+import Checkout from './Checkout';
 import TextPanel from './TextPanel';
 import { buildMockup, toBlob } from './mockup';
 import { api, imgSrc } from './api';
@@ -133,7 +131,10 @@ function Inner({ p, user, openLogin }) {
     [prompt, setPrompt] = useState(''),
     [msg, setMsg] = useState(''),
     [busy, setBusy] = useState(false);
-  const [step, setStep] = useState('design'),
+  // the delivery page has its own address (?step=delivery), so the browser's Back button returns to the design
+  const [params, setParams] = useSearchParams(),
+    step = params.get('step') === 'delivery' ? 'checkout' : 'design',
+    setStep = (s) => setParams(s === 'checkout' ? { step: 'delivery' } : {}),
     [f, setF] = useState({ name: '', phone: '', address: '', sizes: { M: 1 }, note: '' }),
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
@@ -374,18 +375,62 @@ function Inner({ p, user, openLogin }) {
   };
   if (done)
     return (
-      <div className="wrap pad placed">
-        <h1>Your order is in</h1>
-        <p>
-          Order number <b>{done.code}</b>, total Rs. {done.total.toLocaleString()}. We’ll start
-          cutting once it’s confirmed.
-        </p>
-        <button className="btn" onClick={() => nav('/')}>
-          Back to the shop
-        </button>
+      <div className="co placed">
+        <div className="co-top">
+          <span />
+          <ol className="co-steps" aria-label="Order steps">
+            <li className="done">Design</li>
+            <li className="done">Delivery</li>
+            <li className="now done" aria-current="step">
+              Done
+            </li>
+          </ol>
+        </div>
+        <div className="co-done">
+          <h1>Your order is in</h1>
+          <p className="co-code">
+            Order number <b>{done.code}</b>
+          </p>
+          <p>
+            Total Rs. {done.total.toLocaleString()} for {qty} piece{qty > 1 ? 's' : ''} of the{' '}
+            {p.name}. We’ll start cutting once it’s confirmed, and we’ll use {f.phone} if we need
+            you.
+          </p>
+          <div className="row">
+            <button className="btn" onClick={() => nav('/')}>
+              Back to the shop
+            </button>
+          </div>
+        </div>
       </div>
     );
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  if (step === 'checkout') {
+    // after a refresh the design comes back from the draft first; with nothing to order, go back to the studio
+    if (restored === null) return <div className="wrap pad mu">Loading your design…</div>;
+    if (!has) {
+      setTimeout(() => setStep('design'));
+      return null;
+    }
+    return (
+      <Checkout
+        p={p}
+        pid={pid}
+        color={color}
+        sleeve={sl}
+        designs={designs}
+        f={f}
+        setF={setF}
+        unit={unit}
+        qty={qty}
+        emb={emb}
+        fullExtra={sl === 'full' && p.sleeves && !hood ? 300 : 0}
+        user={user}
+        err={err}
+        onSubmit={submit}
+        onBack={() => setStep('design')}
+      />
+    );
+  }
   const sideBtns = (
     <div className="seg" role="group" aria-label="Side of the garment">
       {['front', 'back'].map((s) => (
@@ -495,7 +540,7 @@ function Inner({ p, user, openLogin }) {
       </section>
 
       <aside className="panel">
-        {step === 'design' ? (
+        {
           <>
             {restored && (
               <p className="restored" role="status">
@@ -843,108 +888,7 @@ function Inner({ p, user, openLogin }) {
               </button>
             </div>
           </>
-        ) : (
-          <div className="checkout">
-            <h2>Delivery details</h2>
-            <label htmlFor="n">Full name</label>
-            <input id="n" autoComplete="name" value={f.name} onChange={set('name')} />
-            <label htmlFor="ph">Phone</label>
-            <input id="ph" autoComplete="tel" value={f.phone} onChange={set('phone')} />
-            <label htmlFor="ad">Address</label>
-            <textarea
-              id="ad"
-              rows="3"
-              autoComplete="street-address"
-              value={f.address}
-              onChange={set('address')}
-            />
-            <fieldset className="sizes">
-              <legend>Sizes and quantities</legend>
-              <p className="hint small">
-                Order several sizes at once, for a team or a group. Measurements are in cm, taken
-                flat.
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Size</th>
-                    <th scope="col">Chest</th>
-                    <th scope="col">Length</th>
-                    <th scope="col">How many</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {SIZES.map((k, i) => {
-                    const n = f.sizes[k] || 0,
-                      m = (SIZE_CHART[pid] || SIZE_CHART.tee)[i],
-                      // v is a number, or a function of the current count (so quick clicks all count)
-                      setN = (v) =>
-                        setF((x) => {
-                          const now = x.sizes[k] || 0,
-                            to = typeof v === 'function' ? v(now) : v,
-                            next = { ...x.sizes, [k]: Math.max(0, Math.min(MAX_PIECES, to)) };
-                          return pieces(next) > MAX_PIECES ? x : { ...x, sizes: next };
-                        });
-                    return (
-                      <tr key={k} className={n ? 'on' : ''}>
-                        <th scope="row">{k}</th>
-                        <td>{m[0]}</td>
-                        <td>{m[1]}</td>
-                        <td>
-                          <div className="stepper">
-                            <button
-                              aria-label={'One less ' + k}
-                              disabled={!n}
-                              onClick={() => setN((c) => c - 1)}
-                            >
-                              −
-                            </button>
-                            <input
-                              className="bare"
-                              aria-label={'How many in size ' + k}
-                              inputMode="numeric"
-                              value={n}
-                              onChange={(e) =>
-                                setN(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))
-                              }
-                            />
-                            <button aria-label={'One more ' + k} onClick={() => setN((c) => c + 1)}>
-                              +
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="pieces" aria-live="polite">
-                {qty === 0
-                  ? 'Choose at least one piece.'
-                  : `${qty} piece${qty > 1 ? 's' : ''}, Rs. ${unit.toLocaleString()} each`}
-              </p>
-            </fieldset>
-            <label htmlFor="nt">Note for the workshop (optional)</label>
-            <input id="nt" value={f.note} onChange={set('note')} />
-            {err && <p className="err">{err}</p>}
-            <div className="bill">
-              <div>
-                <span className="mu">Total</span>
-                <b>Rs. {price.toLocaleString()}</b>
-              </div>
-              <button
-                className="btn"
-                disabled={!f.name || !f.phone || !f.address || !qty}
-                onClick={submit}
-              >
-                {user ? 'Place order' : 'Log in to place order'}
-              </button>
-            </div>
-            <button className="textbtn" onClick={() => setStep('design')}>
-              Back to the design
-            </button>
-          </div>
-        )}
+        }
       </aside>
     </div>
   );

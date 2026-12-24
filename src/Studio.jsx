@@ -8,6 +8,7 @@ import DesignPicker from './DesignPicker';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 import { clearDraft, loadDraft, saveDraft } from './draft';
+import { useHistory } from './history';
 
 const CM_PER_UNIT = 0.27; // a size M body is about 190 garment units, or 52 cm, across
 
@@ -92,6 +93,7 @@ function Inner({ p, user, openLogin }) {
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
   const fits = useRef({});
+  const hist = useHistory(designs, setDesigns);
   const pixels = usePixels(designs[view]?.src);
 
   // the work in progress is kept in the browser: a refresh or a closed tab brings it back
@@ -104,7 +106,7 @@ function Inner({ p, user, openLogin }) {
       if (d && d.v === 1 && (d.designs?.front || d.designs?.back)) {
         if (COLORS.includes(d.color)) setColor(d.color);
         if (d.sleeve) setSleeve(d.sleeve);
-        setDesigns(d.designs);
+        hist.reset(d.designs);
         setGallery(d.gallery || []);
         setF((x) => ({ ...x, size: d.size || x.size, qty: d.qty || x.qty }));
         setRestored(true);
@@ -122,7 +124,7 @@ function Inner({ p, user, openLogin }) {
     return () => clearTimeout(t);
   }, [restored, done, draftKey, color, sleeve, designs, gallery, f.size, f.qty]);
   const startOver = () => {
-    setDesigns({ front: null, back: null });
+    hist.reset({ front: null, back: null });
     setGallery([]);
     setRestored(false);
     clearDraft(draftKey);
@@ -267,7 +269,17 @@ function Inner({ p, user, openLogin }) {
             Collection
           </Link>
           <h1>{p.name}</h1>
-          {sideBtns}
+          <div className="mat-tools">
+            <div className="seg undo" role="group" aria-label="History">
+              <button onClick={hist.undo} disabled={!hist.canUndo} title="Undo (Ctrl+Z)">
+                Undo
+              </button>
+              <button onClick={hist.redo} disabled={!hist.canRedo} title="Redo (Ctrl+Shift+Z)">
+                Redo
+              </button>
+            </div>
+            {sideBtns}
+          </div>
         </div>
         <div className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}>
           <div className="v3d">

@@ -5,6 +5,9 @@ import http from 'node:http';
 const PORT = Number(process.env.MOCK_PORT || 4010);
 const products = [
   { id: 'p-tee', name: 'Classic T-shirt', section: 'Men', base: 'tee', price: 1500, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
+  { id: 'p-top', name: 'Women Top', section: 'Women', base: 'wtop', price: 1400, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
+  { id: 'p-drop', name: 'Oversized Tee', section: 'Men', base: 'drop', price: 1900, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
+  { id: 'p-polo', name: 'Polo', section: 'Men', base: 'polo', price: 2200, color: '#ffffff', sleeves: true, active: true, imageUrl: null, backImageUrl: null },
   { id: 'p-hood', name: 'Pullover Hoodie', section: 'Men', base: 'hoodie', price: 3200, color: '#ffffff', sleeves: false, active: true, imageUrl: null, backImageUrl: null },
 ];
 let last = null;
@@ -14,6 +17,7 @@ function checkOrder(b) {
   for (const s of ['front', 'back'])
     if (b.designs.filter((d) => d.side === s).length > 6) return 'too many pictures on the ' + s;
   for (const d of b.designs) if (!/^data:image\/(png|jpeg|webp);base64,/.test(d.imageUrl)) return 'bad picture';
+  if (b.sleeve && !/^(none|short|full)$/.test(b.sleeve)) return 'bad sleeve';
   if (String(b.size).includes(':')) {
     const sum = b.size.split(',').reduce((n, p) => n + Number(p.split(':')[1]), 0);
     if (sum !== b.qty) return 'sizes do not add up';

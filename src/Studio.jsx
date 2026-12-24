@@ -16,6 +16,8 @@ import {
   printQuality,
   sizeLabel,
   zonesFor,
+  SLEEVE_NAMES,
+  SLEEVE_STYLES,
 } from './shapes';
 import DesignPicker from './DesignPicker';
 import TextPanel from './TextPanel';
@@ -24,7 +26,6 @@ import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 import { clearDraft, loadDraft, saveDraft } from './draft';
 import { useHistory } from './history';
-
 
 export default function Studio() {
   const { id } = useParams(),
@@ -176,7 +177,9 @@ function Inner({ p, user, openLogin }) {
     setRestored(false);
     clearDraft(draftKey);
   };
-  const sl = hood ? 'full' : sleeve,
+  // sleeveless is offered on t-shirts and women's tops; full sleeves where the product allows them
+  const sleeveChoices = SLEEVE_STYLES(pid).filter((k) => k !== 'full' || hood || p.sleeves),
+    sl = hood ? 'full' : sleeveChoices.includes(sleeve) ? sleeve : 'short',
     zones = zonesFor(pid, sl, view),
     layers = designs[view],
     cur = layers.find((l) => l.id === sel[view]) || layers[layers.length - 1] || null,
@@ -192,7 +195,10 @@ function Inner({ p, user, openLogin }) {
   const pixels = usePixels(cur?.src);
   /** Changes one layer (the edited one unless named). */
   const edit = (side, id, patch) =>
-    setDesigns((d) => ({ ...d, [side]: d[side].map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
+    setDesigns((d) => ({
+      ...d,
+      [side]: d[side].map((l) => (l.id === id ? { ...l, ...patch } : l)),
+    }));
   const put = (patch) => cur && edit(view, cur.id, patch);
   /** A separate action: its own undo step (see useHistory). */
   const act = (patch) => {
@@ -225,7 +231,8 @@ function Inner({ p, user, openLogin }) {
   };
   /** A picture from the gallery swaps the edited layer's picture, or goes on as a new layer. */
   const useGallery = (src) => (cur ? act({ src }) : add(src));
-  const remove = (id) => hist.checkpoint() || setDesigns((d) => ({ ...d, [view]: d[view].filter((l) => l.id !== id) }));
+  const remove = (id) =>
+    hist.checkpoint() || setDesigns((d) => ({ ...d, [view]: d[view].filter((l) => l.id !== id) }));
   const reorder = (id, by) =>
     hist.checkpoint() ||
     setDesigns((d) => {
@@ -269,11 +276,19 @@ function Inner({ p, user, openLogin }) {
       });
       const blob = c && (await toBlob(c));
       if (!blob) throw new Error('Add a picture first.');
-      const file = new File([blob], p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-design.jpg', {
-        type: 'image/jpeg',
-      });
+      const file = new File(
+        [blob],
+        p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-design.jpg',
+        {
+          type: 'image/jpeg',
+        }
+      );
       if (share && navigator.canShare && navigator.canShare({ files: [file] }))
-        await navigator.share({ files: [file], title: p.name, text: 'My design for the ' + p.name });
+        await navigator.share({
+          files: [file],
+          title: p.name,
+          text: 'My design for the ' + p.name,
+        });
       else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(file);
@@ -328,29 +343,29 @@ function Inner({ p, user, openLogin }) {
       for (const s of ['front', 'back']) {
         const ft = designs[s].length ? await fitFor(s) : null;
         for (const d of designs[s]) {
-        const pp = ft && photoPercent(ft, d.x, d.y);
-        ds.push({
-          side: s,
-          zone: d.zone,
-          method: d.mode,
-          x: d.x,
-          y: d.y,
-          size: d.size,
-          imageUrl: d.src,
-          photoX: pp ? pp.px : null,
-          photoY: pp ? pp.py : null,
-        });
+          const pp = ft && photoPercent(ft, d.x, d.y);
+          ds.push({
+            side: s,
+            zone: d.zone,
+            method: d.mode,
+            x: d.x,
+            y: d.y,
+            size: d.size,
+            imageUrl: d.src,
+            photoX: pp ? pp.px : null,
+            photoY: pp ? pp.py : null,
+          });
         }
       }
       const placed = await api.order({
-          productId: p.id,
-          color,
-          sleeve: sl,
-          size: sizeLabel(f.sizes),
-          qty,
-          customer: { name: f.name, phone: f.phone, address: f.address, note: f.note },
-          designs: ds,
-        });
+        productId: p.id,
+        color,
+        sleeve: sl,
+        size: sizeLabel(f.sizes),
+        qty,
+        customer: { name: f.name, phone: f.phone, address: f.address, note: f.note },
+        designs: ds,
+      });
       clearDraft(draftKey);
       setDone(placed);
     } catch (e) {
@@ -428,7 +443,7 @@ function Inner({ p, user, openLogin }) {
               onFail={() => setNo3d(true)}
               pid={pid}
               color={color}
-              sleeve={sleeve}
+              sleeve={sl}
               view={view}
               designs={designs}
               onDrag={move}
@@ -507,22 +522,19 @@ function Inner({ p, user, openLogin }) {
                   ))}
                   <span className="swname">{COLOR_NAMES[color] || color}</span>
                 </div>
-                {p.sleeves && !hood && (
+                {sleeveChoices.length > 1 && (
                   <div className="seg sm" role="group" aria-label="Sleeves">
-                    <button
-                      className={sleeve === 'short' ? 'on' : ''}
-                      aria-pressed={sleeve === 'short'}
-                      onClick={() => setSleeve('short')}
-                    >
-                      Short sleeves
-                    </button>
-                    <button
-                      className={sleeve === 'full' ? 'on' : ''}
-                      aria-pressed={sleeve === 'full'}
-                      onClick={() => setSleeve('full')}
-                    >
-                      Full sleeves +Rs. 300
-                    </button>
+                    {sleeveChoices.map((k) => (
+                      <button
+                        key={k}
+                        className={sl === k ? 'on' : ''}
+                        aria-pressed={sl === k}
+                        onClick={() => setSleeve(k)}
+                      >
+                        {SLEEVE_NAMES[k]}
+                        {k === 'full' ? ' +Rs. 300' : ''}
+                      </button>
+                    ))}
                   </div>
                 )}
               </li>
@@ -594,7 +606,8 @@ function Inner({ p, user, openLogin }) {
                 </div>
                 {full && (
                   <p className="hint small">
-                    The {view} holds {MAX_LAYERS} pictures, the most it can. Remove one to add another.
+                    The {view} holds {MAX_LAYERS} pictures, the most it can. Remove one to add
+                    another.
                   </p>
                 )}
                 {source === 'text' && (
@@ -621,11 +634,17 @@ function Inner({ p, user, openLogin }) {
                         onChange={(e) => setPrompt(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && prompt.trim() && !busy && gen()}
                       />
-                      <button className="btn" disabled={!prompt.trim() || busy || full} onClick={gen}>
+                      <button
+                        className="btn"
+                        disabled={!prompt.trim() || busy || full}
+                        onClick={gen}
+                      >
                         {busy ? 'Drawing…' : 'Draw it'}
                       </button>
                     </div>
-                    <p className="hint small">It takes a few seconds. The background is removed for you.</p>
+                    <p className="hint small">
+                      It takes a few seconds. The background is removed for you.
+                    </p>
                   </div>
                 )}
                 {pick && (
@@ -662,7 +681,8 @@ function Inner({ p, user, openLogin }) {
                 <h2>Edit the selected picture</h2>
                 {!cur ? (
                   <p className="mu">
-                    Pictures you add to the {view} show here. You can put up to {MAX_LAYERS} on each side.
+                    Pictures you add to the {view} show here. You can put up to {MAX_LAYERS} on each
+                    side.
                   </p>
                 ) : (
                   <div className="editor">
@@ -684,7 +704,9 @@ function Inner({ p, user, openLogin }) {
                       ))}
                     </div>
                     {layers.length > 1 && (
-                      <p className="hint small">Higher numbers sit on top. You can also tap a picture on the garment.</p>
+                      <p className="hint small">
+                        Higher numbers sit on top. You can also tap a picture on the garment.
+                      </p>
                     )}
 
                     <h3>Where</h3>
@@ -704,7 +726,9 @@ function Inner({ p, user, openLogin }) {
 
                     <h3>
                       <label htmlFor="sz">Size</label>{' '}
-                      <span className="mu">about {Math.round(cur.size * CM_PER_UNIT)} cm on the longest side</span>
+                      <span className="mu">
+                        about {Math.round(cur.size * CM_PER_UNIT)} cm on the longest side
+                      </span>
                     </h3>
                     <input
                       id="sz"
@@ -718,7 +742,10 @@ function Inner({ p, user, openLogin }) {
                     {pixels &&
                       cur.mode === 'print' &&
                       (() => {
-                        const q = printQuality(Math.max(pixels.w, pixels.h), cur.size * CM_PER_UNIT);
+                        const q = printQuality(
+                          Math.max(pixels.w, pixels.h),
+                          cur.size * CM_PER_UNIT
+                        );
                         if (q.level === 'good')
                           return (
                             <p id="quality" className="quality good">
@@ -736,7 +763,9 @@ function Inner({ p, user, openLogin }) {
                             {q.sharpCm >= 4 && (
                               <button
                                 className="textbtn"
-                                onClick={() => put({ size: Math.max(30, Math.floor(q.sharpCm / CM_PER_UNIT)) })}
+                                onClick={() =>
+                                  put({ size: Math.max(30, Math.floor(q.sharpCm / CM_PER_UNIT)) })
+                                }
                               >
                                 Make it {q.sharpCm} cm
                               </button>
@@ -832,7 +861,8 @@ function Inner({ p, user, openLogin }) {
             <fieldset className="sizes">
               <legend>Sizes and quantities</legend>
               <p className="hint small">
-                Order several sizes at once, for a team or a group. Measurements are in cm, taken flat.
+                Order several sizes at once, for a team or a group. Measurements are in cm, taken
+                flat.
               </p>
               <table>
                 <thead>
@@ -862,7 +892,11 @@ function Inner({ p, user, openLogin }) {
                         <td>{m[1]}</td>
                         <td>
                           <div className="stepper">
-                            <button aria-label={'One less ' + k} disabled={!n} onClick={() => setN((c) => c - 1)}>
+                            <button
+                              aria-label={'One less ' + k}
+                              disabled={!n}
+                              onClick={() => setN((c) => c - 1)}
+                            >
                               −
                             </button>
                             <input
@@ -870,7 +904,9 @@ function Inner({ p, user, openLogin }) {
                               aria-label={'How many in size ' + k}
                               inputMode="numeric"
                               value={n}
-                              onChange={(e) => setN(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))}
+                              onChange={(e) =>
+                                setN(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))
+                              }
                             />
                             <button aria-label={'One more ' + k} onClick={() => setN((c) => c + 1)}>
                               +

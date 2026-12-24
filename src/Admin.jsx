@@ -4,6 +4,7 @@ import Flat from './Flat';
 import ProductionSheet from './ProductionSheet';
 import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoStage';
 import { api, imgSrc } from './api';
+import { SLEEVE_NAMES } from './shapes';
 import { useAuth } from './auth';
 function useLoad(fn) {
   const [d, setD] = useState(null),
@@ -113,7 +114,8 @@ function Orders() {
             <div>
               <h3>{x.code}</h3>
               <p>
-                {x.product_name}, {x.sleeve} sleeves, size {x.size}, qty {x.qty}
+                {x.product_name}, {(SLEEVE_NAMES[x.sleeve] || x.sleeve).toLowerCase()}, size{' '}
+                {x.size}, qty {x.qty}
                 <br />
                 {x.customer.name}, {x.customer.phone}
                 <br />
@@ -175,7 +177,7 @@ function Products() {
       const b = {
         ...f,
         price: +f.price,
-        sleeves: !['hoodie', 'wtop'].includes(f.base) && f.sleeves,
+        sleeves: f.base !== 'hoodie' && f.sleeves,
       };
       eid ? await api.admin.saveProduct(eid, b) : await api.admin.addProduct(b);
       setF(blank);
@@ -326,7 +328,7 @@ function Products() {
         <div className="row">
           <label>
             <input type="checkbox" checked={f.sleeves} onChange={set('sleeves')} /> Full-sleeve
-            option
+            option (t-shirts and women's tops also offer sleeveless)
           </label>
           <label>
             <input type="checkbox" checked={f.active} onChange={set('active')} /> Visible in shop

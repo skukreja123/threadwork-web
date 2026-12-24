@@ -5,6 +5,7 @@ import Flat from './Flat';
 import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
 import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, printQuality, zonesFor } from './shapes';
 import DesignPicker from './DesignPicker';
+import TextPanel from './TextPanel';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 import { clearDraft, loadDraft, saveDraft } from './draft';
@@ -163,8 +164,8 @@ function Inner({ p, user, openLogin }) {
   const put = (patch) => cur && edit(view, cur.id, patch);
   const full = layers.length >= MAX_LAYERS;
   /** A new picture goes on as a new layer, at the first placement that's still free. */
-  const add = (src) => {
-    setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 8));
+  const add = (src, extra = null) => {
+    if (!extra) setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 8)); // text isn't a picture to reuse
     if (full) {
       setMsg(`A side holds up to ${MAX_LAYERS} pictures. Remove one to add another.`);
       return;
@@ -177,7 +178,10 @@ function Inner({ p, user, openLogin }) {
       id = newId();
     setDesigns((d) => ({
       ...d,
-      [view]: [...d[view], { id, src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k }],
+      [view]: [
+        ...d[view],
+        { id, src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k, ...extra },
+      ],
     }));
     setSel((s) => ({ ...s, [view]: id }));
   };
@@ -544,6 +548,13 @@ function Inner({ p, user, openLogin }) {
                   </button>
                 </div>
                 {msg && <p className="hint">{msg}</p>}
+                <TextPanel
+                  layer={cur}
+                  fabric={color}
+                  disabled={full}
+                  onAdd={(text, src) => add(src, { kind: 'text', text })}
+                  onChange={(text, src) => put({ src, text })}
+                />
                 {gallery.length > 0 && (
                   <div className="thumbs" role="group" aria-label="Your pictures">
                     {gallery.map((u) => (
@@ -558,7 +569,7 @@ function Inner({ p, user, openLogin }) {
                     ))}
                   </div>
                 )}
-                {cur && (
+                {cur && cur.kind !== 'text' && (
                   <button
                     className="textbtn"
                     onClick={async () => {

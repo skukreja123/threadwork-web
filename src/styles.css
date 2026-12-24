@@ -2070,3 +2070,68 @@ td {
 .layer-order .chip:disabled {
   opacity: 0.45;
 }
+
+/* ---------- text ---------- */
+.textpanel {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.textpanel textarea {
+  resize: vertical;
+  min-height: 3.2em;
+  font: inherit;
+}
+.textpanel .small {
+  margin: -4px 0 0;
+  font-size: 0.8rem;
+}
+.fonts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.font-chip {
+  padding: 0.35rem 0.8rem;
+  border: 1.5px solid var(--seam);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 1.02rem;
+  cursor: pointer;
+}
+.font-chip.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+.text-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tc {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--seam);
+  cursor: pointer;
+}
+.tc.on {
+  outline: 3px solid var(--indigo);
+  outline-offset: 2px;
+}
+.text-colors .check {
+  margin-left: 6px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.92rem;
+}
+.textpanel .btn {
+  justify-self: start;
+}
+/* controls scrolled into view (keyboard focus) stay clear of the studio's sticky total bar */
+html:has(.studio) {
+  scroll-padding-bottom: 120px;
+}

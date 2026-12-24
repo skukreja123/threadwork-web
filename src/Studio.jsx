@@ -6,6 +6,7 @@ import { COLORS, COLOR_NAMES, cutBackground, fileToDataUrl, zonesFor } from './s
 import DesignPicker from './DesignPicker';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
+import { clearDraft, loadDraft, saveDraft } from './draft';
 
 const CM_PER_UNIT = 0.27; // a size M body is about 190 garment units, or 52 cm, across
 
@@ -76,6 +77,40 @@ function Inner({ p, user, openLogin }) {
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
   const fits = useRef({});
+
+  // the work in progress is kept in the browser: a refresh or a closed tab brings it back
+  const draftKey = 'studio:' + p.id,
+    [restored, setRestored] = useState(null); // null while looking, then true if a draft came back
+  useEffect(() => {
+    let live = true;
+    loadDraft(draftKey).then((d) => {
+      if (!live) return;
+      if (d && d.v === 1 && (d.designs?.front || d.designs?.back)) {
+        if (COLORS.includes(d.color)) setColor(d.color);
+        if (d.sleeve) setSleeve(d.sleeve);
+        setDesigns(d.designs);
+        setGallery(d.gallery || []);
+        setF((x) => ({ ...x, size: d.size || x.size, qty: d.qty || x.qty }));
+        setRestored(true);
+      } else setRestored(false);
+    });
+    return () => (live = false);
+  }, [draftKey]);
+  useEffect(() => {
+    if (restored === null || done) return; // don't overwrite a draft before it has been read, or after the order
+    const t = setTimeout(() => {
+      if (designs.front || designs.back)
+        saveDraft(draftKey, { v: 1, color, sleeve, designs, gallery, size: f.size, qty: f.qty });
+      else clearDraft(draftKey);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [restored, done, draftKey, color, sleeve, designs, gallery, f.size, f.qty]);
+  const startOver = () => {
+    setDesigns({ front: null, back: null });
+    setGallery([]);
+    setRestored(false);
+    clearDraft(draftKey);
+  };
   const sl = hood ? 'full' : sleeve,
     zones = zonesFor(pid, sl, view),
     cur = designs[view],
@@ -163,8 +198,7 @@ function Inner({ p, user, openLogin }) {
           photoY: pp ? pp.py : null,
         });
       }
-      setDone(
-        await api.order({
+      const placed = await api.order({
           productId: p.id,
           color,
           sleeve: sl,
@@ -172,8 +206,9 @@ function Inner({ p, user, openLogin }) {
           qty: f.qty,
           customer: { name: f.name, phone: f.phone, address: f.address, note: f.note },
           designs: ds,
-        })
-      );
+        });
+      clearDraft(draftKey);
+      setDone(placed);
     } catch (e) {
       setErr(e.message);
     }
@@ -270,6 +305,14 @@ function Inner({ p, user, openLogin }) {
       <aside className="panel">
         {step === 'design' ? (
           <>
+            {restored && (
+              <p className="restored" role="status">
+                We brought back your design from last time.{' '}
+                <button className="textbtn" onClick={startOver}>
+                  Start over
+                </button>
+              </p>
+            )}
             <ol className="steps">
               <li>
                 <h2>Fabric colour</h2>

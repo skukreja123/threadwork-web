@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import Shirt3D from './Shirt3D';
 import Flat from './Flat';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
 import { go } from './App';
+
+// three.js arrives after the page is on screen; until then the hero shows the flat drawing of the same tee
+const Shirt3D = lazy(() => import('./Shirt3D'));
 
 /* the little badge the hero shirt wears: thread-orange ring, indigo letters */
 const makeMark = () =>
@@ -184,7 +186,9 @@ export default function Home() {
             </div>
           </div>
           <div className="hero-stage">
-            <Shirt3D pid="tee" color="#f2f1ec" designs={designs} view="front" animate />
+            <Suspense fallback={<Flat pid="tee" color="#f2f1ec" design={designs.front} className="hero-flat" />}>
+              <Shirt3D pid="tee" color="#f2f1ec" designs={designs} view="front" animate />
+            </Suspense>
             <p className="chalkline" aria-live="off">
               {emb ? 'Embroidered' : 'Printed'} on the {q.k}
             </p>

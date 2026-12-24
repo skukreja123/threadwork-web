@@ -24,15 +24,19 @@ export default function Flat({ pid, color, sleeve = 'short', side = 'front', des
       {side === 'front' && pid !== 'polo' && (
         <path d="M130 62Q200 100 270 62" fill="none" stroke={e} strokeWidth="4" />
       )}
-      {design && design.src && (
-        <image
-          href={design.src}
-          x={design.x - design.size / 2}
-          y={design.y - design.size / 2}
-          width={design.size}
-          height={design.size}
-          preserveAspectRatio="xMidYMid meet"
-        />
+      {(!design ? [] : Array.isArray(design) ? design : [design]).map(
+        (l, i) =>
+          l.src && (
+            <image
+              key={l.id || i}
+              href={l.src}
+              x={l.x - l.size / 2}
+              y={l.y - l.size / 2}
+              width={l.size}
+              height={l.size}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          )
       )}
     </svg>
   );

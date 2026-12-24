@@ -47,13 +47,17 @@ function Orders() {
   return (
     <div className="orders">
       {o.map((x) => {
-        const front = x.designs.find((d) => d.side === 'front'),
-          back = x.designs.find((d) => d.side === 'back'),
+        // a side can carry several pictures, bottom to top
+        const fronts = x.designs.filter((d) => d.side === 'front'),
+          backs = x.designs.filter((d) => d.side === 'back'),
+          front = fronts[0],
           base = x.product_base || 'tee';
         const normalized = (d) =>
           d && Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.size)) <= 1;
         const flatDesign = (d) =>
           d && {
+            id: d.id,
+            mode: d.method,
             src: imgSrc(d.image_url),
             x: normalized(d) ? d.x * 400 : d.x,
             y: normalized(d) ? d.y * 440 : d.y,
@@ -70,7 +74,7 @@ function Orders() {
                   pid={base}
                   sleeve={x.sleeve}
                   color={x.color}
-                  design={{ ...flatDesign(front), mode: front.method }}
+                  design={fronts.map(flatDesign)}
                 />
               ) : (
                 <Flat
@@ -78,7 +82,7 @@ function Orders() {
                   color={x.color}
                   sleeve={x.sleeve}
                   side="front"
-                  design={flatDesign(front)}
+                  design={fronts.map(flatDesign)}
                 />
               )}
               <span className="cap">Front{photo ? ' (on the product photo)' : ''}</span>
@@ -89,7 +93,7 @@ function Orders() {
                 color={x.color}
                 sleeve={x.sleeve}
                 side="back"
-                design={flatDesign(back)}
+                design={backs.map(flatDesign)}
               />
               <span className="cap">Back</span>
             </div>

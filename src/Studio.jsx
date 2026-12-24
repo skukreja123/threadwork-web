@@ -65,6 +65,20 @@ function usePixels(src) {
   return px && px.src === src ? px : null;
 }
 
+export const MAX_LAYERS = 6; // pictures per side
+let seq = 0;
+const newId = () => Date.now().toString(36) + (seq++).toString(36);
+const EMPTY = { front: [], back: [] };
+/** Drafts saved before layers (one design per side) come back as one layer each. */
+const asLayers = (ds) => {
+  const o = {};
+  for (const k of ['front', 'back']) {
+    const v = ds && ds[k];
+    o[k] = !v ? [] : Array.isArray(v) ? v : [{ id: newId(), ...v }];
+  }
+  return o;
+};
+
 const sizeFor = (k) =>
   k.includes('sleeve')
     ? 44
@@ -83,7 +97,8 @@ function Inner({ p, user, openLogin }) {
     [view, setView] = useState('front'),
     [main, setMain] = useState('3d'),
     [no3d, setNo3d] = useState(() => !canWebGL()); // this device can't show 3D: the photo leads
-  const [designs, setDesigns] = useState({ front: null, back: null }),
+  const [designs, setDesigns] = useState(EMPTY),
+    [sel, setSel] = useState({ front: null, back: null }), // the layer being edited on each side
     [gallery, setGallery] = useState([]),
     [prompt, setPrompt] = useState(''),
     [msg, setMsg] = useState(''),
@@ -94,7 +109,6 @@ function Inner({ p, user, openLogin }) {
     [err, setErr] = useState('');
   const fits = useRef({});
   const hist = useHistory(designs, setDesigns);
-  const pixels = usePixels(designs[view]?.src);
 
   // the work in progress is kept in the browser: a refresh or a closed tab brings it back
   const draftKey = 'studio:' + p.id,
@@ -103,10 +117,11 @@ function Inner({ p, user, openLogin }) {
     let live = true;
     loadDraft(draftKey).then((d) => {
       if (!live) return;
-      if (d && d.v === 1 && (d.designs?.front || d.designs?.back)) {
+      const ds = d && (d.v === 1 || d.v === 2) && asLayers(d.designs);
+      if (ds && (ds.front.length || ds.back.length)) {
         if (COLORS.includes(d.color)) setColor(d.color);
         if (d.sleeve) setSleeve(d.sleeve);
-        hist.reset(d.designs);
+        hist.reset(ds);
         setGallery(d.gallery || []);
         setF((x) => ({ ...x, size: d.size || x.size, qty: d.qty || x.qty }));
         setRestored(true);
@@ -117,21 +132,22 @@ function Inner({ p, user, openLogin }) {
   useEffect(() => {
     if (restored === null || done) return; // don't overwrite a draft before it has been read, or after the order
     const t = setTimeout(() => {
-      if (designs.front || designs.back)
-        saveDraft(draftKey, { v: 1, color, sleeve, designs, gallery, size: f.size, qty: f.qty });
+      if (designs.front.length || designs.back.length)
+        saveDraft(draftKey, { v: 2, color, sleeve, designs, gallery, size: f.size, qty: f.qty });
       else clearDraft(draftKey);
     }, 500);
     return () => clearTimeout(t);
   }, [restored, done, draftKey, color, sleeve, designs, gallery, f.size, f.qty]);
   const startOver = () => {
-    hist.reset({ front: null, back: null });
+    hist.reset(EMPTY);
     setGallery([]);
     setRestored(false);
     clearDraft(draftKey);
   };
   const sl = hood ? 'full' : sleeve,
     zones = zonesFor(pid, sl, view),
-    cur = designs[view],
+    layers = designs[view],
+    cur = layers.find((l) => l.id === sel[view]) || layers[layers.length - 1] || null,
     photoOf = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl),
     photo = photoOf(view);
   useEffect(() => {
@@ -140,27 +156,58 @@ function Inner({ p, user, openLogin }) {
   }, [photo, main, no3d]);
 
   const [pick, setPick] = useState(null); // a photo of a garment to take a design from
-  const put = (patch) => setDesigns((d) => ({ ...d, [view]: { ...d[view], ...patch } }));
+  const pixels = usePixels(cur?.src);
+  /** Changes one layer (the edited one unless named). */
+  const edit = (side, id, patch) =>
+    setDesigns((d) => ({ ...d, [side]: d[side].map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
+  const put = (patch) => cur && edit(view, cur.id, patch);
+  const full = layers.length >= MAX_LAYERS;
+  /** A new picture goes on as a new layer, at the first placement that's still free. */
   const add = (src) => {
-    setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 6));
-    const z = zones.find((x) => x.k === 'Center chest' || x.k === 'Upper back') || zones[0];
-    setDesigns((d) =>
-      d[view]
-        ? { ...d, [view]: { ...d[view], src } }
-        : { ...d, [view]: { src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k } }
-    );
+    setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 8));
+    if (full) {
+      setMsg(`A side holds up to ${MAX_LAYERS} pictures. Remove one to add another.`);
+      return;
+    }
+    const taken = new Set(layers.map((l) => l.zone)),
+      z =
+        zones.find((x) => (x.k === 'Center chest' || x.k === 'Upper back') && !taken.has(x.k)) ||
+        zones.find((x) => !taken.has(x.k)) ||
+        zones[0],
+      id = newId();
+    setDesigns((d) => ({
+      ...d,
+      [view]: [...d[view], { id, src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k }],
+    }));
+    setSel((s) => ({ ...s, [view]: id }));
   };
+  /** A picture from the gallery swaps the edited layer's picture, or goes on as a new layer. */
+  const useGallery = (src) => (cur ? put({ src }) : add(src));
+  const remove = (id) => setDesigns((d) => ({ ...d, [view]: d[view].filter((l) => l.id !== id) }));
+  const reorder = (id, by) =>
+    setDesigns((d) => {
+      const ls = [...d[view]],
+        i = ls.findIndex((l) => l.id === id),
+        j = i + by;
+      if (i < 0 || j < 0 || j >= ls.length) return d;
+      [ls[i], ls[j]] = [ls[j], ls[i]];
+      return { ...d, [view]: ls };
+    });
+  const choose = (side, id) => setSel((s) => ({ ...s, [side]: id }));
   const snap = (z) => put({ x: z.x, y: z.y, zone: z.k, size: sizeFor(z.k) });
-  const move = (side, x, y) =>
-    setDesigns((d) =>
-      d[side] ? { ...d, [side]: { ...d[side], x, y, zone: 'Custom position' } } : d
-    );
-  const resize = (side, size) =>
-    setDesigns((d) => (d[side] ? { ...d, [side]: { ...d[side], size } } : d));
-  const emb = Object.values(designs).filter((d) => d && d.mode === 'embroidery').length;
+  const move = (side, x, y, id) => {
+    const l = designs[side].find((q) => q.id === id) || designs[side][designs[side].length - 1];
+    if (l) edit(side, l.id, { x, y, zone: 'Custom position' });
+  };
+  const resize = (side, size, id) => {
+    const l = designs[side].find((q) => q.id === id) || designs[side][designs[side].length - 1];
+    if (l) edit(side, l.id, { size });
+  };
+  const all = [...designs.front, ...designs.back],
+    emb = all.filter((d) => d.mode === 'embroidery').length;
   const unit = p.price + (sl === 'full' && p.sleeves && !hood ? 300 : 0) + 400 * emb,
     price = unit * f.qty,
-    has = designs.front || designs.back;
+    has = all.length > 0;
 
   const gen = async () => {
     if (!user) return openLogin();
@@ -201,10 +248,9 @@ function Inner({ p, user, openLogin }) {
     try {
       const ds = [];
       for (const s of ['front', 'back']) {
-        const d = designs[s];
-        if (!d) continue;
-        const ft = await fitFor(s),
-          pp = ft && photoPercent(ft, d.x, d.y);
+        const ft = designs[s].length ? await fitFor(s) : null;
+        for (const d of designs[s]) {
+        const pp = ft && photoPercent(ft, d.x, d.y);
         ds.push({
           side: s,
           zone: d.zone,
@@ -216,6 +262,7 @@ function Inner({ p, user, openLogin }) {
           photoX: pp ? pp.px : null,
           photoY: pp ? pp.py : null,
         });
+        }
       }
       const placed = await api.order({
           productId: p.id,
@@ -256,7 +303,7 @@ function Inner({ p, user, openLogin }) {
           onClick={() => setView(s)}
         >
           {s === 'front' ? 'Front' : 'Back'}
-          {designs[s] && <i className="dot" aria-label="has a design" />}
+          {designs[s].length > 0 && <i className="dot" aria-label="has a design" />}
         </button>
       ))}
     </div>
@@ -286,7 +333,7 @@ function Inner({ p, user, openLogin }) {
             <Safe3D
               fallback={
                 <div className="flat-fallback">
-                  <Flat pid={pid} color={color} sleeve={sl} side={view} design={cur} />
+                  <Flat pid={pid} color={color} sleeve={sl} side={view} design={layers} />
                   <p>3D isn’t available on this device, so this is a flat preview.</p>
                 </div>
               }
@@ -298,6 +345,7 @@ function Inner({ p, user, openLogin }) {
               designs={designs}
               onDrag={move}
               onResize={resize}
+              onPick={choose}
               onFacing={setView}
             />
             {main === 'photo' && photo && !no3d && (
@@ -313,8 +361,9 @@ function Inner({ p, user, openLogin }) {
                 name={p.name + ', ' + view + ' photo'}
                 pid={pid}
                 sleeve={sl}
-                design={cur}
-                onMove={(x, y) => move(view, x, y)}
+                design={layers}
+                onMove={(x, y, id) => move(view, x, y, id)}
+                onPick={(id) => choose(view, id)}
                 onFit={(ft) =>
                   (fits.current[view] = { ...ft, src: colourPhoto(photo, color) || photo })
                 }
@@ -390,7 +439,46 @@ function Inner({ p, user, openLogin }) {
                 )}
               </li>
               <li>
-                <h2>Picture for the {view}</h2>
+                <h2>Pictures for the {view}</h2>
+                {layers.length > 0 && (
+                  <div className="layers">
+                    <div className="layer-row" role="group" aria-label={'Pictures on the ' + view}>
+                      {layers.map((l, i) => (
+                        <button
+                          key={l.id}
+                          className={'layer' + (l.id === cur?.id ? ' on' : '')}
+                          aria-pressed={l.id === cur?.id}
+                          aria-label={'Picture ' + (i + 1) + ', ' + l.zone}
+                          onClick={() => choose(view, l.id)}
+                        >
+                          <img src={l.src} alt="" />
+                          <span>{i + 1}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="hint small">
+                      Select a picture to move, resize or change it. Pictures with a higher number sit on top.
+                    </p>
+                    {layers.length > 1 && cur && (
+                      <div className="layer-order">
+                        <button
+                          className="chip"
+                          disabled={layers[layers.length - 1].id === cur.id}
+                          onClick={() => reorder(cur.id, 1)}
+                        >
+                          Bring forward
+                        </button>
+                        <button
+                          className="chip"
+                          disabled={layers[0].id === cur.id}
+                          onClick={() => reorder(cur.id, -1)}
+                        >
+                          Send back
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <label className="drop">
                   <input
                     type="file"
@@ -407,7 +495,9 @@ function Inner({ p, user, openLogin }) {
                       e.target.value = '';
                     }}
                   />
-                  <span className="drop-main">Upload a picture</span>
+                  <span className="drop-main">
+                    {layers.length ? 'Add another picture' : 'Upload a picture'}
+                  </span>
                   <span className="drop-sub">PNG with a clear background works best</span>
                 </label>
                 <label className="drop drop-alt">
@@ -461,7 +551,7 @@ function Inner({ p, user, openLogin }) {
                         key={u}
                         aria-pressed={u === cur?.src}
                         className={u === cur?.src ? 'on' : ''}
-                        onClick={() => add(u)}
+                        onClick={() => useGallery(u)}
                       >
                         <img src={u} alt="One of your pictures" />
                       </button>
@@ -471,7 +561,11 @@ function Inner({ p, user, openLogin }) {
                 {cur && (
                   <button
                     className="textbtn"
-                    onClick={async () => add(await cutBackground(cur.src))}
+                    onClick={async () => {
+                      const out = await cutBackground(cur.src);
+                      setGallery((g) => [out, ...g.filter((x) => x !== out)].slice(0, 8));
+                      put({ src: out });
+                    }}
                   >
                     Remove the background
                   </button>
@@ -558,11 +652,8 @@ function Inner({ p, user, openLogin }) {
                         <span>Raised thread, +Rs. 400</span>
                       </button>
                     </div>
-                    <button
-                      className="textbtn danger"
-                      onClick={() => setDesigns((d) => ({ ...d, [view]: null }))}
-                    >
-                      Remove the {view} design
+                    <button className="textbtn danger" onClick={() => remove(cur.id)}>
+                      Remove this picture
                     </button>
                   </>
                 ) : (

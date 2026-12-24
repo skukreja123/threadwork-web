@@ -510,14 +510,25 @@ export const photoPercent = (f, x, y) => {
 };
 
 /** Paints the picture onto the photo: wrapped round the body, shaded by the photo's folds, cut to the garment. */
-function paintPhoto(canvas, photo, dimg, d, f) {
+/** Paints the photo and each layer on it, bottom to top. Returns each drawn layer's box, for dragging. */
+function paintPhoto(canvas, photo, layers, f) {
   const W = f.W,
     H = f.H;
   canvas.width = W;
   canvas.height = H;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.drawImage(photo, 0, 0, W, H);
-  if (!dimg || !d) return null;
+  const boxes = [];
+  for (const { d, img } of layers) {
+    const b = img && paintLayer(g, photo, img, d, f);
+    if (b) boxes.push({ ...b, id: d.id, d });
+  }
+  return boxes;
+}
+
+function paintLayer(g, photo, dimg, d, f) {
+  const W = f.W,
+    H = f.H;
   const { w, h } = designBox(dimg, d.size),
     dw = Math.max(2, Math.round(w * f.s)),
     dh = Math.max(2, Math.round(h * f.s)),
@@ -625,6 +636,7 @@ function PhotoView({
   pid = 'tee',
   sleeve = 'short',
   onMove,
+  onPick,
   onFit,
   color,
   className = '',
@@ -635,8 +647,12 @@ function PhotoView({
   const [img, setImg] = useState(null),
     [dimg, setDimg] = useState(null),
     [fit, setFit] = useState(null),
-    [broken, setBroken] = useState(false),
-    src = design && design.src;
+    [broken, setBroken] = useState(false);
+  // one design or a list of layers, bottom to top
+  const layers = !design ? [] : Array.isArray(design) ? design : [{ id: 'one', ...design }],
+    srcs = [...new Set(layers.map((l) => l.src).filter(Boolean))],
+    srcKey = srcs.map((x) => x.length + x.slice(-24)).join(','),
+    layerKey = layers.map((l) => [l.id, l.x, l.y, l.size, l.mode, l.src && l.src.length].join('|')).join(';');
   const sl = pid === 'hoodie' ? 'full' : sleeve;
   useEffect(() => {
     setBroken(false);
@@ -665,15 +681,20 @@ function PhotoView({
     if (onFit) onFit(f);
   }, [img, pid, sl, photo]);
   useEffect(() => {
-    if (!src) {
-      setDimg(null);
-      return;
-    }
-    const im = new Image();
-    im.crossOrigin = 'anonymous';
-    im.onload = () => setDimg(im);
-    im.src = src;
-  }, [src]);
+    let live = true;
+    setDimg((m) => {
+      const keep = {};
+      srcs.forEach((x) => m && m[x] && (keep[x] = m[x]));
+      return keep;
+    });
+    srcs.forEach((x) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => live && setDimg((m) => (m && m[x] ? m : { ...m, [x]: im }));
+      im.src = x;
+    });
+    return () => (live = false);
+  }, [srcKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // the photo dyed in the chosen colour, made once per colour
   const shown = (() => {
     if (!img || !fit || !color) return img;
@@ -683,16 +704,13 @@ function PhotoView({
   })();
   useEffect(() => {
     if (shown && fit && cv.current)
-      box.current = paintPhoto(cv.current, shown, dimg, design && design.src ? design : null, fit);
-  }, [
-    shown,
-    fit,
-    dimg,
-    design && design.x,
-    design && design.y,
-    design && design.size,
-    design && design.mode,
-  ]);
+      box.current = paintPhoto(
+        cv.current,
+        shown,
+        layers.map((d) => ({ d, img: dimg && dimg[d.src] })),
+        fit
+      );
+  }, [shown, fit, dimg, layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = (e) => {
     const r = cv.current.getBoundingClientRect();
     return {
@@ -700,16 +718,23 @@ function PhotoView({
       Y: ((e.clientY - r.top) / r.height) * fit.H,
     };
   };
+  /** The top layer under the pointer. */
   const over = (p) => {
-    const b = box.current;
-    return b && p.X > b.x0 - 6 && p.X < b.x0 + b.dw + 6 && p.Y > b.y0 - 6 && p.Y < b.y0 + b.dh + 6;
+    const bs = box.current || [];
+    for (let i = bs.length - 1; i >= 0; i--) {
+      const b = bs[i];
+      if (p.X > b.x0 - 6 && p.X < b.x0 + b.dw + 6 && p.Y > b.y0 - 6 && p.Y < b.y0 + b.dh + 6) return b;
+    }
+    return null;
   };
   const down = (e) => {
-    if (!onMove || !design || !fit) return;
-    const p = at(e);
-    if (!over(p)) return;
+    if (!onMove || !layers.length || !fit) return;
+    const p = at(e),
+      b = over(p);
+    if (!b) return;
     const g = fromPhoto(fit, p.X, p.Y);
-    drag.current = { x: design.x - g.x, y: design.y - g.y };
+    drag.current = { x: b.d.x - g.x, y: b.d.y - g.y, id: b.id };
+    if (onPick) onPick(b.id);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch (_) {}
@@ -726,7 +751,8 @@ function PhotoView({
     const g = fromPhoto(fit, p.X, p.Y);
     onMove(
       Math.max(8, Math.min(392, g.x + drag.current.x)),
-      Math.max(8, Math.min(432, g.y + drag.current.y))
+      Math.max(8, Math.min(432, g.y + drag.current.y)),
+      drag.current.id
     );
   };
   const up = (e) => {

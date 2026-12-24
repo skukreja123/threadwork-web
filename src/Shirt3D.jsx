@@ -223,6 +223,7 @@ export default function Shirt3D({
   onDrag,
   onResize,
   onFacing,
+  onLost,
   animate = false,
   aspect = 1.1,
 }) {
@@ -230,7 +231,7 @@ export default function Shirt3D({
     S = useRef({}),
     D = useRef({});
   const [imgs, setImgs] = useState({});
-  D.current = { designs, view, onDrag, onResize, onFacing, animate, color, imgs };
+  D.current = { designs, view, onDrag, onResize, onFacing, onLost, animate, color, imgs };
   const fs = designs.front && designs.front.src,
     bs = designs.back && designs.back.src;
   useEffect(() => {
@@ -265,6 +266,12 @@ export default function Shirt3D({
     const cv = ren.domElement;
     cv.style.cssText = 'width:100%;height:auto;display:block;touch-action:none;cursor:grab';
     el.appendChild(cv);
+    // the graphics driver can drop the 3D context (low memory, driver reset): hand over to the page's fallback
+    const lost = (e) => {
+      e.preventDefault();
+      D.current.onLost?.();
+    };
+    cv.addEventListener('webglcontextlost', lost);
     const scene = new THREE.Scene(),
       cam = new THREE.PerspectiveCamera(28, 1 / aspect, 0.1, 50);
     cam.position.set(0, 0.05, 13);
@@ -731,6 +738,7 @@ export default function Shirt3D({
     tick();
     return () => {
       cancelAnimationFrame(raf);
+      cv.removeEventListener('webglcontextlost', lost);
       ro.disconnect();
       ren.dispose();
       [geoF, geoB].forEach((g) => g.dispose());

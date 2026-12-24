@@ -51,7 +51,7 @@ const pct = (arr, p) => {
   return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0;
 };
 /** Shoulder line, hem, body width and centre of a mask. */
-function measure(m, w, h) {
+export function measure(m, w, h) {
   let maxCount = 0;
   const counts = [];
   for (let y = 0; y < h; y++) {
@@ -100,7 +100,7 @@ function measure(m, w, h) {
 
 const pathMetricsCache = {};
 /** The same measurements taken on the garment outline (in garment units). */
-function pathMetrics(pid, sleeve) {
+export function pathMetrics(pid, sleeve) {
   const key = pid + sleeve;
   if (pathMetricsCache[key]) return pathMetricsCache[key];
   const A = anatomy(pid, sleeve),

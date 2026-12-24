@@ -11,7 +11,8 @@ import { pathFor } from './shapes';
 export const GW = 400,
   GH = 440;
 
-export const pointsOf = (d) => [...d.matchAll(/[ML](\d+) (\d+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+export const pointsOf = (d) =>
+  [...d.matchAll(/[ML](\d+) (\d+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
 
 /** The neckline of a path: its two shoulder corners and how deep the front scoop goes. */
 export function neckOf(d) {
@@ -32,6 +33,25 @@ export function anatomy(pid, sleeve) {
   const d = pathFor(pid, sleeve),
     P = pointsOf(d),
     n = neckOf(d);
+  if (sleeve === 'none' && pid !== 'hoodie') {
+    // sleeveless: the armhole runs from the shoulder point (P1) down to the armpit (P5); no cuff to find
+    const armpit = P[5],
+      hem = Math.max(...P.map((p) => p.y));
+    return {
+      d,
+      P,
+      n,
+      shoulder: P[1],
+      cuff: [P[1], P[2]],
+      armpit,
+      hem,
+      torso: [armpit.x, 400 - armpit.x],
+      top: n.y0,
+      long: false,
+      bare: true,
+      armhole: P.slice(1, 6),
+    };
+  }
   // the cuff is the low, outer end of the left sleeve: the pair of points furthest left and furthest down
   let ci = 1,
     best = 1e9;
@@ -359,39 +379,49 @@ export function drawDetails(g, pid, sleeve, side, kind) {
     rib = pid === 'hoodie',
     polo = pid === 'polo';
 
-  // armhole seams
-  both((m) => {
-    const s0 = {
-      x: 130 + (A.shoulder.x - 130) * (drop ? 1 : 0.55),
-      y: A.n.y0 + (A.shoulder.y - A.n.y0) * (drop ? 1 : 0.55),
-    };
-    const s = M(s0, m),
-      a = M(A.armpit, m),
-      c = { x: (m ? Math.max : Math.min)(s.x, a.x) + (m ? 7 : -7), y: (s.y + a.y) / 2 };
-    groove(`M${s.x} ${s.y}Q${c.x} ${c.y} ${a.x} ${a.y}`, 1.2, 0.16);
-    // creases that radiate from the armpit
-    const dir = m ? -1 : 1;
-    soft(`M${a.x} ${a.y + 4}q${12 * dir} 10 ${22 * dir} 36`, 9, 0.1);
-    soft(`M${a.x} ${a.y + 2}q${16 * dir} 3 ${34 * dir} 16`, 7, 0.07);
-  });
+  // armhole seams (sleeveless: a bound armhole with a stitch line beside it)
+  if (A.bare)
+    both((m) => {
+      const pts = A.armhole.map((p) => M(p, m)),
+        d = 'M' + pts.map((p) => p.x + ' ' + p.y).join('L'),
+        inset = 'M' + pts.map((p) => p.x + (m ? -5 : 5) + ' ' + (p.y + 1)).join('L');
+      groove(d, 1.1, 0.16);
+      stitch(inset);
+    });
+  else
+    both((m) => {
+      const s0 = {
+        x: 130 + (A.shoulder.x - 130) * (drop ? 1 : 0.55),
+        y: A.n.y0 + (A.shoulder.y - A.n.y0) * (drop ? 1 : 0.55),
+      };
+      const s = M(s0, m),
+        a = M(A.armpit, m),
+        c = { x: (m ? Math.max : Math.min)(s.x, a.x) + (m ? 7 : -7), y: (s.y + a.y) / 2 };
+      groove(`M${s.x} ${s.y}Q${c.x} ${c.y} ${a.x} ${a.y}`, 1.2, 0.16);
+      // creases that radiate from the armpit
+      const dir = m ? -1 : 1;
+      soft(`M${a.x} ${a.y + 4}q${12 * dir} 10 ${22 * dir} 36`, 9, 0.1);
+      soft(`M${a.x} ${a.y + 2}q${16 * dir} 3 ${34 * dir} 16`, 7, 0.07);
+    });
   // sleeve ends: rib cuff on hoodies and polos with long sleeves, a double stitch elsewhere
-  both((m) => {
-    const c0 = M(A.cuff[0], m),
-      c1 = M(A.cuff[1], m),
-      sh = M(A.shoulder, m);
-    if (rib || (polo && A.long)) {
-      const [a, b] = off(c0, c1, 16, sh);
-      const band = new Path2D(`M${c0.x} ${c0.y}L${c1.x} ${c1.y}L${b.x} ${b.y}L${a.x} ${a.y}Z`);
-      ribs(band, Math.atan2(c1.y - c0.y, c1.x - c0.x) + Math.PI / 2);
-      groove(seg(a, b), 1.1, 0.18);
-    } else {
-      const [a, b] = off(c0, c1, polo ? 7 : 6, sh),
-        [a2, b2] = off(c0, c1, polo ? 10 : 9, sh);
-      stitch(seg(a, b));
-      stitch(seg(a2, b2));
-      if (polo) groove(seg(a2, b2), 0.8, 0.1);
-    }
-  });
+  if (!A.bare)
+    both((m) => {
+      const c0 = M(A.cuff[0], m),
+        c1 = M(A.cuff[1], m),
+        sh = M(A.shoulder, m);
+      if (rib || (polo && A.long)) {
+        const [a, b] = off(c0, c1, 16, sh);
+        const band = new Path2D(`M${c0.x} ${c0.y}L${c1.x} ${c1.y}L${b.x} ${b.y}L${a.x} ${a.y}Z`);
+        ribs(band, Math.atan2(c1.y - c0.y, c1.x - c0.x) + Math.PI / 2);
+        groove(seg(a, b), 1.1, 0.18);
+      } else {
+        const [a, b] = off(c0, c1, polo ? 7 : 6, sh),
+          [a2, b2] = off(c0, c1, polo ? 10 : 9, sh);
+        stitch(seg(a, b));
+        stitch(seg(a2, b2));
+        if (polo) groove(seg(a2, b2), 0.8, 0.1);
+      }
+    });
   // hem
   const [hl, hr] = [A.torso[0], A.torso[1]];
   if (rib) {

@@ -1,24 +1,50 @@
+import { anatomy } from './garment';
+/*
+  Garment outlines in garment units (400 across, 440 down), front view. Sleeves hang at the angle they have on
+  a person standing relaxed, as in product photos, so the 3D garment, the admin outline and the photos agree.
+*/
 export const PATHS = {
-  s: 'M130 62L90 77L40 132L75 162L105 137L105 400L295 400L295 137L325 162L360 132L310 77L270 62Q200 100 130 62Z',
+  // classic tee, short sleeves angled down
+  s: 'M130 62L88 80L56 152L92 170L108 140L108 400L292 400L292 140L308 170L344 152L312 80L270 62Q200 100 130 62Z',
   // long sleeves hang down beside the body, as in photos of people wearing them, with a small gap at the sides
   l: 'M130 70L80 88L58 380L98 388L106 190L118 196L118 400L282 400L282 196L294 190L302 388L342 380L320 88L270 70Q200 110 130 70Z',
-  w: 'M135 62L100 75L60 120L90 145L110 125L115 300L285 300L290 125L310 145L340 120L300 75L265 62Q200 95 135 62Z',
-  ds: 'M125 70L75 85L30 175L68 195L92 160L92 400L308 400L308 160L332 195L370 175L325 85L275 70Q200 108 125 70Z',
-  dl: 'M125 70L72 90L52 380L92 388L100 200L112 205L112 400L288 400L288 205L300 200L308 388L348 380L328 90L275 70Q200 108 125 70Z',
+  // sleeveless tee: armholes cut in from the shoulder
+  n: 'M134 62L106 68L116 98L128 128L120 160L114 176L114 400L286 400L286 176L280 160L272 128L284 98L294 68L266 62Q200 100 134 62Z',
+  // women's top: short, long and sleeveless; shorter body
+  w: 'M135 62L98 76L76 128L104 142L114 124L116 300L284 300L286 124L296 142L324 128L302 76L265 62Q200 95 135 62Z',
+  wl: 'M135 62L98 76L82 288L110 294L114 148L120 152L120 300L280 300L280 152L286 148L290 294L318 288L302 76L265 62Q200 95 135 62Z',
+  wn: 'M138 62L114 67L122 92L131 116L125 138L120 150L120 300L280 300L280 150L275 138L269 116L278 92L286 67L262 62Q200 95 138 62Z',
+  // drop shoulder (oversized): wide body, the shoulder seam low on the arm, elbow-length sleeves angled down
+  ds: 'M124 66L60 94L40 204L86 220L98 170L98 400L302 400L302 170L314 220L360 204L340 94L276 66Q200 104 124 66Z',
+  dl: 'M124 66L64 92L50 380L92 388L100 200L112 205L112 400L288 400L288 205L300 200L308 388L350 380L336 92L276 66Q200 104 124 66Z',
 };
+/** Sleeve styles each shape offers: sleeveless is for t-shirts and women's tops. */
+export const SLEEVE_STYLES = (pid) =>
+  pid === 'hoodie'
+    ? ['full']
+    : pid === 'tee' || pid === 'wtop'
+      ? ['none', 'short', 'full']
+      : ['short', 'full'];
+export const SLEEVE_NAMES = { none: 'Sleeveless', short: 'Short sleeves', full: 'Full sleeves' };
 export function pathFor(pid, sleeve) {
-  if (pid === 'wtop') return PATHS.w;
+  if (pid === 'wtop') return sleeve === 'none' ? PATHS.wn : sleeve === 'full' ? PATHS.wl : PATHS.w;
+  if (sleeve === 'none' && pid !== 'hoodie') return PATHS.n;
   const long = pid === 'hoodie' || sleeve === 'full';
   return pid === 'drop' ? (long ? PATHS.dl : PATHS.ds) : long ? PATHS.l : PATHS.s;
 }
 export function zonesFor(pid, sleeve, view) {
   const long = pid === 'hoodie' || sleeve === 'full';
-  const sy = pid === 'drop' ? (long ? 260 : 140) : long ? 250 : 122;
-  const sx = pid === 'drop' ? (long ? 78 : 55) : long ? 84 : 72;
-  const sl = [
-    { k: 'Left sleeve', x: 400 - sx, y: sy },
-    { k: 'Right sleeve', x: sx, y: sy },
-  ];
+  // a sleeve's print spot: the middle of the sleeve (shoulder point, cuff and armpit averaged)
+  const A = anatomy(pid, pid === 'hoodie' ? 'full' : sleeve),
+    pts = [A.shoulder, A.cuff[0], A.cuff[1], A.armpit],
+    sx = Math.round(pts.reduce((t, p) => t + p.x, 0) / 4),
+    sy = Math.round(pts.reduce((t, p) => t + p.y, 0) / 4 + (A.long ? 40 : 0));
+  const sl = A.bare
+    ? []
+    : [
+        { k: 'Left sleeve', x: 400 - sx, y: sy },
+        { k: 'Right sleeve', x: sx, y: sy },
+      ];
   if (view === 'front')
     return [
       { k: 'Center chest', x: 200, y: 185 },
@@ -91,7 +117,11 @@ export function fileToDataUrl(file) {
 export function printQuality(px, cm) {
   const dpi = px / (cm / 2.54),
     sharpCm = Math.floor((px / 150) * 2.54);
-  return { dpi: Math.round(dpi), level: dpi >= 150 ? 'good' : dpi >= 100 ? 'soft' : 'blurry', sharpCm };
+  return {
+    dpi: Math.round(dpi),
+    level: dpi >= 150 ? 'good' : dpi >= 100 ? 'soft' : 'blurry',
+    sharpCm,
+  };
 }
 
 // colours customers can choose; the product photo is dyed to match, so keep to colours that dye cleanly
@@ -212,11 +242,41 @@ export const removeWhite = cutBackground;
  */
 export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 export const SIZE_CHART = {
-  tee: [[48, 69], [51, 72], [54, 74], [57, 76], [60, 78]],
-  polo: [[49, 70], [52, 72], [55, 74], [58, 76], [61, 78]],
-  drop: [[56, 70], [59, 72], [62, 74], [65, 76], [68, 78]],
-  hoodie: [[53, 68], [56, 70], [59, 72], [62, 74], [65, 76]],
-  wtop: [[44, 60], [47, 62], [50, 64], [53, 66], [56, 68]],
+  tee: [
+    [48, 69],
+    [51, 72],
+    [54, 74],
+    [57, 76],
+    [60, 78],
+  ],
+  polo: [
+    [49, 70],
+    [52, 72],
+    [55, 74],
+    [58, 76],
+    [61, 78],
+  ],
+  drop: [
+    [56, 70],
+    [59, 72],
+    [62, 74],
+    [65, 76],
+    [68, 78],
+  ],
+  hoodie: [
+    [53, 68],
+    [56, 70],
+    [59, 72],
+    [62, 74],
+    [65, 76],
+  ],
+  wtop: [
+    [44, 60],
+    [47, 62],
+    [50, 64],
+    [53, 66],
+    [56, 68],
+  ],
 };
 export const MAX_PIECES = 500;
 /** How the size mix is written on the order: one size alone ("M"), or each size with its count ("S:2, M:5"). */

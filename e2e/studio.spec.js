@@ -10,7 +10,10 @@ const here = path.dirname(fileURLToPath(import.meta.url)),
   picture = path.join(here, 'fixtures', 'smile.png');
 const signedIn = () => {
   localStorage.setItem('tw-token', 'test-token');
-  localStorage.setItem('tw-user', JSON.stringify({ id: 'u1', name: 'Test Customer', role: 'customer' }));
+  localStorage.setItem(
+    'tw-user',
+    JSON.stringify({ id: 'u1', name: 'Test Customer', role: 'customer' })
+  );
 };
 const panel = (page) => page.locator('aside.panel');
 
@@ -49,6 +52,16 @@ test('design, refresh, choose sizes and place an order', async ({ page, request 
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(page.locator('.layer')).toHaveCount(2);
 
+  // sleeveless: offered on t-shirts, and the order says so
+  await page
+    .getByRole('group', { name: 'Sleeves' })
+    .getByRole('button', { name: 'Sleeveless' })
+    .click();
+  await expect(page.getByRole('button', { name: 'Sleeveless' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
   // print or embroidery, per picture
   await page.locator('button.fin.emb').click();
 
@@ -73,8 +86,26 @@ test('design, refresh, choose sizes and place an order', async ({ page, request 
   const order = await (await request.get('http://localhost:4010/__last-order')).json();
   expect(order.size).toBe('S:2, M:1');
   expect(order.qty).toBe(3);
+  expect(order.sleeve).toBe('none');
   expect(order.designs).toHaveLength(2);
   expect(order.designs.map((d) => d.method).sort()).toEqual(['embroidery', 'print']);
+});
+
+test("women's tops offer sleeveless, short and full sleeves; polos do not go sleeveless", async ({
+  page,
+}) => {
+  await page.goto('/design/p-top');
+  const g = page.getByRole('group', { name: 'Sleeves' });
+  await expect(g.getByRole('button')).toHaveText([
+    'Sleeveless',
+    'Short sleeves',
+    'Full sleeves +Rs. 300',
+  ]);
+  await page.goto('/design/p-polo');
+  await expect(page.getByRole('group', { name: 'Sleeves' }).getByRole('button')).toHaveText([
+    'Short sleeves',
+    'Full sleeves +Rs. 300',
+  ]);
 });
 
 test('a small picture made large gets a blurry-print warning', async ({ page }) => {

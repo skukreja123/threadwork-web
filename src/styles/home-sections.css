@@ -359,3 +359,26 @@ details p {
   color: #fff;
   box-shadow: 0 16px 40px -12px rgba(20, 25, 67, 0.55);
 }
+/* loading: grey cards the shape of the product cards */
+.pskel {
+  pointer-events: none;
+}
+.pskel .meta span {
+  width: 45%;
+  border-radius: 6px;
+  background: #e4e7ee;
+}
+.pskel .meta .mu {
+  width: 25%;
+}
+/* the server is waking up (free hosting sleeps when no one visits): said inside the first grey card */
+.pskel .waking {
+  margin: 0 18px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--chalk);
+  background: var(--surface);
+  border-radius: 6px;
+  color: var(--stone);
+  font-size: 0.95rem;
+  text-align: left;
+}

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { NAQSH_PATH, NAQSH_VIEWBOX } from '@/assets/naqshMark';
 import Flat from '@/components/garment/Flat';
 import { api } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { go } from '@/utils/scroll';
+import { recall, remember } from '@/utils/cache';
 import Safe3D from '@/components/garment/Safe3D';
 import TopDesigns from './TopDesigns';
 import ProductCard from './ProductCard';
@@ -75,8 +76,11 @@ export default function Home() {
     { hash } = useLocation(),
     { user, openLogin } = useAuth();
   const mark = useMemo(makeMark, []);
-  const [list, setList] = useState(null),
+  // last visit's products show at once; fresh ones replace them when the server answers
+  const [list, setList] = useState(() => recall('products')),
     [loadErr, setLoadErr] = useState(''),
+    [slow, setSlow] = useState(false), // the server is taking long: it is probably waking up
+    [topReady, setTopReady] = useState(false),
     [sec, setSec] = useState('All'),
     [i, setI] = useState(0),
     [toast, setToast] = useState('');
@@ -86,22 +90,44 @@ export default function Home() {
     setLoadErr('');
     api
       .products()
-      .then(setList)
-      .catch((e) =>
+      .then((l) => {
+        setList(l);
+        remember('products', l);
+      })
+      .catch((e) => {
+        // with last visit's products on screen, a failed refresh is not worth an error
+        if (recall('products')) return;
         setLoadErr(
           e.message === 'Failed to fetch'
-            ? 'The shop server isn’t answering. Start the backend, then try again.'
+            ? 'The shop isn’t answering right now. Check your connection, then try again.'
             : e.message
-        )
-      );
+        );
+      });
   };
   useEffect(load, []);
   useEffect(() => {
-    if (!hash) return;
-    requestAnimationFrame(() =>
-      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
-    );
+    if (list) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(t);
+  }, [list]);
+  // a link to a section (/#plans): go there, and again once the products and top designs have come in,
+  // since they push the section down. Not if the visitor has started scrolling by then.
+  const moved = useRef(false);
+  useEffect(() => {
+    moved.current = false;
+    const stop = () => (moved.current = true);
+    const evs = ['wheel', 'touchstart', 'keydown'];
+    evs.forEach((e) => window.addEventListener(e, stop, { passive: true, once: true }));
+    return () => evs.forEach((e) => window.removeEventListener(e, stop));
   }, [hash]);
+  useEffect(() => {
+    if (!hash || moved.current) return;
+    // straight there, like any link to a part of a page; a long smooth scroll would fight the content coming in
+    requestAnimationFrame(() =>
+      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hash, !!list, topReady]);
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t = setInterval(() => setI((v) => (v + 1) % SPOTS.length), 3400);
@@ -200,7 +226,24 @@ export default function Home() {
           </div>
         )}
         <div className="rack">
-          {!loadErr && !list && [0, 1, 2, 3].map((k) => <div key={k} className="skel" />)}
+          {!loadErr &&
+            !list &&
+            [...Array(8).keys()].map((k) => (
+              // the same shape as a product card, so the page doesn't move when the products arrive
+              <div key={k} className="pcard pskel" aria-hidden={k > 0 || !slow}>
+                <span className="pic skel">
+                  {k === 0 && slow && (
+                    <span className="waking" role="status">
+                      Getting the shop ready. The first visit can take up to a minute.
+                    </span>
+                  )}
+                </span>
+                <span className="meta">
+                  <span className="pname">&nbsp;</span>
+                  <span className="mu">&nbsp;</span>
+                </span>
+              </div>
+            ))}
           {shown.map((p) => (
             <ProductCard key={p.id} p={p} open={() => nav('/design/' + p.id)} />
           ))}
@@ -208,7 +251,7 @@ export default function Home() {
         {list && !shown.length && <p className="mu">Nothing in this section yet.</p>}
       </section>
 
-      <TopDesigns />
+      <TopDesigns onReady={() => setTopReady(true)} />
 
       <section id="how" className="wrap sec">
         <h2>How it works</h2>

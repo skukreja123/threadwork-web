@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, imgSrc } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
+import { recall, remember } from '@/utils/cache';
 
 /**
  * Top designs: the gallery's most-ordered ready designs, in a row that scrolls sideways (swipe, arrows, or the
@@ -9,12 +10,13 @@ import { useAuth } from '@/auth/AuthContext';
  * The admin also gets Remove from website on each card; removed designs wait in Admin → Designs, where they
  * can be approved again or deleted.
  */
-export default function TopDesigns() {
+export default function TopDesigns({ onReady }) {
   const { user } = useAuth(),
     admin = user?.role === 'admin',
     [sure, setSure] = useState(''), // the card whose Remove is waiting for a second click
     [note, setNote] = useState('');
-  const [list, setList] = useState(null),
+  // last visit's top designs show at once; while there are none yet, a row of grey cards keeps the space
+  const [list, setList] = useState(() => recall('top-designs')),
     row = useRef(null),
     tape = useRef(null),
     // where the row is scrolled to: the visible share and its start, as fractions of the whole row
@@ -23,9 +25,17 @@ export default function TopDesigns() {
   useEffect(() => {
     api.designs
       .gallery()
-      .then((l) => setList(l.slice(0, 12)))
-      .catch(() => setList([]));
+      .then((l) => {
+        const top = l.slice(0, 12);
+        setList(top);
+        remember('top-designs', top);
+      })
+      .catch(() => setList((l) => l || []));
   }, []);
+  useEffect(() => {
+    if (list) onReady?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!list]);
   const look = () => {
     const r = row.current;
     if (r) setView({ size: r.clientWidth / r.scrollWidth, at: r.scrollLeft / r.scrollWidth });
@@ -88,7 +98,26 @@ export default function TopDesigns() {
       setNote(e.message);
     }
   };
-  if (!list || (!list.length && !note)) return null;
+  if (!list)
+    return (
+      <section className="wrap sec tops" aria-label="Top designs, loading" aria-busy="true">
+        <div className="tops-head">
+          <div>
+            <h2>Top designs</h2>
+            <p className="sub">The designs people order most. Start from one and make it yours.</p>
+          </div>
+        </div>
+        <div className="tops-row tops-skel" aria-hidden="true">
+          {[0, 1, 2, 3].map((k) => (
+            <div key={k} className="tcard">
+              <div className="skel" />
+              <div className="tskel-body" />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  if (!list.length && !note) return null;
   return (
     <section id="top-designs" className="wrap sec tops" aria-labelledby="tops-h">
       <div className="tops-head">

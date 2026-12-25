@@ -279,12 +279,10 @@ http
           };
         if (path === '/api/orders/mine')
           return send(
-            adminOrders
-              .slice(0, 2)
-              .map((o) => ({
-                ...o,
-                product_id: products.find((p) => p.name === o.product_name)?.id,
-              }))
+            adminOrders.slice(0, 2).map((o) => ({
+              ...o,
+              product_id: products.find((p) => p.name === o.product_name)?.id,
+            }))
           );
         if (path === '/api/designs/gallery') {
           const c = u.searchParams.get('category'),

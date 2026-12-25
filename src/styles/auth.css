@@ -1,0 +1,197 @@
+/* ---------- account pages ---------- */
+.authpage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: calc(100vh - 64px);
+}
+.authside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 44px 52px;
+  background: var(--mat);
+  color: #fff;
+  overflow: hidden;
+}
+.authside h1 {
+  font-size: clamp(2.8rem, 4.6vw, 4.4rem);
+  max-width: 12ch;
+}
+.authside ul {
+  list-style: none;
+  padding: 0;
+  margin: 26px 0 0;
+  display: grid;
+  gap: 14px;
+}
+.authside li {
+  display: grid;
+  max-width: 40ch;
+}
+.authside li b {
+  font-weight: 600;
+}
+.authside li span {
+  color: rgba(255, 255, 255, 0.72);
+}
+.sideshirt {
+  width: min(330px, 70%);
+  align-self: flex-end;
+  margin-bottom: -10px;
+}
+.piece {
+  fill: rgba(243, 214, 75, 0.05);
+  stroke: var(--chalk);
+  stroke-width: 2.5;
+  stroke-dasharray: 9 6;
+  stroke-linejoin: round;
+}
+.grain,
+.notch {
+  fill: none;
+  stroke: var(--chalk);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.pattern-note {
+  fill: var(--chalk);
+  font: 600 24px var(--display);
+}
+.pattern-note.small {
+  font: 400 15px var(--body);
+}
+.authmain {
+  display: grid;
+  place-items: center;
+  padding: 44px 28px;
+}
+.authwrap {
+  width: 100%;
+  max-width: 420px;
+}
+.mobonly {
+  display: none;
+}
+.authform h2 {
+  font-size: 2.6rem;
+}
+.authform .sub {
+  font-size: 1rem;
+  margin-bottom: 10px;
+}
+.field label {
+  margin-top: 16px;
+}
+.pw {
+  position: relative;
+}
+.pw input {
+  padding-right: 70px !important;
+}
+.eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.55rem;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.meter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.meter i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--seam);
+}
+.meter i.on.s1 {
+  background: var(--danger);
+}
+.meter i.on.s2 {
+  background: var(--chalk-deep);
+}
+.meter i.on.s3 {
+  background: var(--success);
+}
+.checks {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  color: var(--stone);
+  display: grid;
+  gap: 3px;
+}
+.checks li::before {
+  content: '○ ';
+}
+.checks li.ok {
+  color: var(--success);
+}
+.checks li.ok::before {
+  content: '● ';
+}
+.alert {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fbeceb;
+  color: var(--danger);
+  font-size: 0.95rem;
+}
+.authform .btn.full {
+  margin-top: 22px;
+}
+.switch {
+  margin-top: 18px;
+  color: var(--stone);
+}
+.backlink {
+  display: inline-block;
+  margin-top: 26px;
+  color: var(--stone);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+.backlink:hover {
+  color: var(--indigo);
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 25, 67, 0.55);
+  backdrop-filter: blur(4px);
+}
+.authbox {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  padding: 30px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5);
+}
+.x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 1.3rem;
+  line-height: 1;
+}

@@ -1,0 +1,55 @@
+/* ---------- footer ---------- */
+.foot {
+  position: relative;
+  background: var(--indigo-deep);
+  color: rgba(255, 255, 255, 0.82);
+  padding: 64px 0 28px;
+}
+.foot::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--chalk) 0 14px, transparent 14px 22px);
+  opacity: 0.8;
+}
+.foot-main {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 40px;
+}
+.foot-brand p {
+  max-width: 34ch;
+  margin-top: 14px;
+}
+.foot-label {
+  margin: 0 0 12px;
+  color: #fff;
+  font: 800 1.3rem/1 var(--display);
+}
+.foot-explore nav {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.foot .lnk {
+  color: rgba(255, 255, 255, 0.82);
+}
+.foot .lnk:hover {
+  color: #fff;
+}
+.foot-cta .btn {
+  background: var(--chalk);
+  color: var(--indigo-deep);
+}
+.foot-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.6);
+}

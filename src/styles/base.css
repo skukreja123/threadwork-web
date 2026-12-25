@@ -1,0 +1,139 @@
+/*
+ * Naqsh, "the cutting table".
+ * Indigo cutting mat for anything you look at in 3D, cool pattern paper for everything you read,
+ * tailor's-chalk yellow for marks and the one button that matters, a yellow tape measure as the edge.
+ */
+:root {
+  --indigo: #1d2357;
+  --indigo-deep: #141943;
+  --indigo-soft: #e6e8f4;
+  --paper: #eef0f5;
+  --surface: #ffffff;
+  --graphite: #1e2029;
+  --stone: #555a6b;
+  --seam: #cdd1dc;
+  --chalk: #f3d64b;
+  --chalk-deep: #d9b52a;
+  --danger: #b3261e;
+  --success: #1f7a47;
+  /* names older code still reads */
+  --ink: var(--graphite);
+  --accent: var(--indigo);
+  --line: var(--seam);
+  --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --body: 'Familjen Grotesk', system-ui, sans-serif;
+  --mat:
+    linear-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.075) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) 0 0 / 16px 16px,
+    radial-gradient(120% 90% at 60% 40%, #262d6b, var(--indigo) 60%, var(--indigo-deep));
+  box-sizing: border-box;
+}
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--graphite);
+  font: 400 1.0625rem/1.6 var(--body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+:focus-visible {
+  outline: 3px solid var(--indigo);
+  outline-offset: 3px;
+}
+.hero :focus-visible,
+.mat :focus-visible,
+.foot :focus-visible,
+.authside :focus-visible,
+.plan.hot :focus-visible {
+  outline-color: var(--chalk);
+}
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+}
+h2 {
+  font-size: clamp(2.3rem, 4.2vw, 3.4rem);
+}
+h3 {
+  font-size: 1.6rem;
+  line-height: 1.05;
+}
+p {
+  margin: 0.5em 0;
+}
+a {
+  color: var(--indigo);
+}
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.narrow > * {
+  max-width: 780px;
+}
+.pad {
+  padding-top: 56px;
+  padding-bottom: 80px;
+}
+.mu {
+  color: var(--stone);
+}
+.sub {
+  color: var(--stone);
+  font-size: 1.15rem;
+  max-width: 52ch;
+}
+.hint {
+  color: var(--stone);
+  font-size: 0.92rem;
+}
+.err {
+  color: var(--danger);
+  font-weight: 500;
+}
+.cap {
+  color: var(--stone);
+  font-size: 0.85rem;
+}
+.c {
+  text-align: center;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

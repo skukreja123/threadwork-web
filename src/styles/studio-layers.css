@@ -1,0 +1,205 @@
+/* ---------- undo and redo ---------- */
+.mat-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seg.undo button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- several pictures on a side ---------- */
+.layers {
+  margin-bottom: 14px;
+}
+.layer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.layer {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  padding: 4px;
+  border: 2px solid var(--seam);
+  border-radius: 10px;
+  background: repeating-conic-gradient(#eceef3 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+  cursor: pointer;
+}
+.layer.on {
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 2px var(--chalk);
+}
+.layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.layer span {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--indigo);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+.layers .small {
+  font-size: 0.82rem;
+  margin: 8px 0 0;
+}
+.layer-order {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.layer-order .chip:disabled {
+  opacity: 0.45;
+}
+
+/* ---------- text ---------- */
+.textpanel {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.textpanel textarea {
+  resize: vertical;
+  min-height: 3.2em;
+  font: inherit;
+}
+.textpanel .small {
+  margin: -4px 0 0;
+  font-size: 0.8rem;
+}
+.fonts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.font-chip {
+  padding: 0.35rem 0.8rem;
+  border: 1.5px solid var(--seam);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 1.02rem;
+  cursor: pointer;
+}
+.font-chip.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+.text-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tc {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--seam);
+  cursor: pointer;
+}
+.tc.on {
+  outline: 3px solid var(--indigo);
+  outline-offset: 2px;
+}
+.text-colors .check {
+  margin-left: 6px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.92rem;
+}
+.textpanel .btn {
+  justify-self: start;
+}
+/* controls scrolled into view (keyboard focus) stay clear of the studio's sticky total bar */
+html:has(.studio) {
+  scroll-padding-bottom: 120px;
+}
+
+/* ---------- sizes and quantities ---------- */
+.sizes {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 4px;
+}
+.sizes legend {
+  font-weight: 600;
+  padding: 0;
+}
+.sizes .small {
+  margin: 4px 0 8px;
+  font-size: 0.84rem;
+}
+.sizes table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.sizes th,
+.sizes td {
+  padding: 6px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--seam);
+}
+.sizes thead th {
+  font-weight: 500;
+  color: var(--stone);
+  font-size: 0.82rem;
+}
+.sizes tbody th {
+  font-weight: 700;
+}
+.sizes tr.on {
+  background: var(--indigo-soft);
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--seam);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.stepper button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sizes .stepper input {
+  width: 42px;
+  min-width: 0;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  height: 32px;
+  border: 0;
+  text-align: center;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.pieces {
+  margin: 8px 0 0;
+  font-weight: 500;
+}

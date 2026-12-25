@@ -1,0 +1,109 @@
+/* ---------- smaller screens ---------- */
+@media (max-width: 1000px) {
+  .hero-in {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding-top: 48px;
+  }
+  .hero-stage {
+    max-width: 460px;
+  }
+  .studio {
+    grid-template-columns: 1fr;
+  }
+  .mat {
+    position: relative;
+    top: 0;
+    height: auto;
+    min-height: 0;
+  }
+  .main-3d .v3d,
+  .main-photo .vphoto {
+    width: min(100%, 560px);
+  }
+  .panel {
+    border-left: 0;
+  }
+  .finishes,
+  .contact,
+  .about-story {
+    grid-template-columns: 1fr;
+  }
+  .order {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .wrap {
+    padding: 0 18px;
+  }
+  .sec {
+    padding-top: 72px;
+  }
+  .nav nav {
+    gap: 8px;
+  }
+  .logo {
+    font-size: 1.6rem;
+  }
+  .nav nav .btn {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.92rem;
+  }
+  .nav nav .lnk:not([href='/about']),
+  .nav .who {
+    display: none;
+  }
+  .howto,
+  .plans,
+  .cols {
+    grid-template-columns: 1fr;
+  }
+  .howto li:not(:last-child)::after {
+    display: none;
+  }
+  .swatch-pair {
+    gap: 12px;
+  }
+  .foot-main {
+    grid-template-columns: 1fr;
+  }
+  .authpage {
+    grid-template-columns: 1fr;
+  }
+  .authside {
+    display: none;
+  }
+  .mobonly {
+    display: inline-block;
+    margin-bottom: 20px;
+  }
+  .mat {
+    padding: 16px 18px;
+  }
+  .panel {
+    padding: 0 18px;
+  }
+  .bill {
+    margin: 0 -18px;
+    padding: 14px 18px;
+  }
+  .main-3d .vphoto,
+  .main-photo .v3d {
+    width: 34%;
+  }
+  .about-cta {
+    padding: 32px 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

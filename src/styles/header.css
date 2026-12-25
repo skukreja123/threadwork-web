@@ -1,0 +1,82 @@
+/* ---------- header ---------- */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--seam);
+}
+.navin {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.nav nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
+}
+.nav nav .btn {
+  white-space: nowrap;
+}
+.nav .who {
+  color: var(--stone);
+  font-size: 0.92rem;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 1.9rem/1 var(--display);
+  color: var(--indigo);
+  text-decoration: none;
+  letter-spacing: 0.01em;
+}
+/* نقش on a woven label: stitched all round, like the tag sewn into a collar */
+.logo-tag {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0.08em 0.38em 0.06em;
+  border-radius: 6px;
+  background: var(--indigo);
+  color: var(--chalk);
+  font-size: 0.82em;
+  letter-spacing: 0.04em;
+}
+.logo-tag svg {
+  display: block;
+  height: 1.3em;
+  width: auto;
+  fill: currentColor;
+}
+.logo-tag::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.5px dashed var(--chalk);
+  border-radius: 4px;
+  opacity: 0.85;
+}
+/* "Naqsh" over a running stitch */
+.logo-word {
+  background: linear-gradient(90deg, var(--indigo) 55%, transparent 55%) 0 100% / 9px 2.5px repeat-x;
+  padding-bottom: 4px;
+}
+.logo.light {
+  color: #fff;
+}
+.logo.light .logo-tag {
+  background: var(--chalk);
+  color: var(--indigo);
+}
+.logo.light .logo-tag::after {
+  border-color: var(--indigo);
+}
+.logo.light .logo-word {
+  background-image: linear-gradient(90deg, var(--chalk) 55%, transparent 55%);
+}

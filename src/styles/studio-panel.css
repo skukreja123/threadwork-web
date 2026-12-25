@@ -1,0 +1,118 @@
+/* ---------- studio: ways to add, and the selected picture ---------- */
+.sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.source {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border: 1.5px solid var(--seam);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--graphite);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.source:hover,
+.source:focus-within,
+.source.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+}
+.source:focus-visible {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+.source.off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.source input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.source input:disabled {
+  cursor: not-allowed;
+}
+.source-icon {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.source b {
+  font-weight: 600;
+  font-size: 0.98rem;
+}
+.source span {
+  font-size: 0.8rem;
+  color: var(--stone);
+  line-height: 1.3;
+}
+.source-body {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.source-body .lbl {
+  margin-top: 0;
+}
+.source-body .small,
+.editor .small {
+  font-size: 0.82rem;
+  margin: 6px 0 0;
+}
+.recent-lbl {
+  margin: 16px 0 6px;
+}
+.editor h3 {
+  margin: 18px 0 8px;
+  font-family: var(--body);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.editor h3 .mu {
+  font-weight: 400;
+  font-size: 0.88rem;
+}
+.editor .layer-row {
+  margin-bottom: 2px;
+}
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.editor-actions .chip:disabled {
+  opacity: 0.45;
+}
+.chip.danger {
+  color: var(--danger);
+}
+.chip.danger:hover {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+@media (max-width: 380px) {
+  .sources {
+    grid-template-columns: 1fr;
+  }
+}

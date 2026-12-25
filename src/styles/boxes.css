@@ -1,0 +1,90 @@
+/* ---------- boxes used by admin and about ---------- */
+.box {
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.box h4 {
+  font-size: 1.4rem;
+  margin-bottom: 6px;
+}
+.cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin-top: 30px;
+}
+.orders {
+  display: grid;
+  gap: 18px;
+}
+.order {
+  display: grid;
+  grid-template-columns: 170px 170px 1fr 1.3fr;
+  gap: 18px;
+  align-items: start;
+}
+.prev {
+  display: grid;
+  gap: 6px;
+}
+.prev svg {
+  background: #f6f7fa;
+  border-radius: 10px;
+}
+.dz {
+  width: 70px;
+  height: 70px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f2f3f7;
+}
+.tbl {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--stone);
+}
+th,
+td {
+  padding: 10px 12px;
+  border-bottom: 1px dashed var(--seam);
+  vertical-align: middle;
+}
+.tbl svg,
+.tthumb {
+  width: 48px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.colour-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  max-width: 520px;
+  margin-bottom: 10px;
+}
+.fitter {
+  max-width: 360px;
+  margin: 10px 0;
+}
+.fitter canvas {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.pimg {
+  max-width: 120px;
+  border-radius: 8px;
+  margin-top: 8px;
+}

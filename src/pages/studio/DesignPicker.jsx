@@ -5,7 +5,10 @@ import { subjectMask, warmUp } from '@/lib/design/cutout';
   Takes a design off a photo so it can be used as a picture in the studio, in one of three ways:
   - design on clothing: the garment's fabric is removed (below);
   - main subject: a small AI model in the browser keeps the animal, person or object and drops the rest (cutout.js);
+  - one shape: the customer taps a shape (one leaf of a printed pattern, say) and the area of that colour joined
+    to the tap is kept, with any holes inside it filled (shapeCut, below);
   - whole area: the box is kept as it is.
+  The area is a box, or an outline the customer draws around what they want ("Draw around it").
   A brush then erases leftovers or brings back parts that went missing.
 
   Design on clothing, in detail:
@@ -378,6 +381,127 @@ function clothCut(c, F) {
   return x1 < 0 ? null : im;
 }
 
+/**
+ * One shape: the pixels of the colour at the tap and joined to it, holes inside included (a leaf's veins, an eye).
+ * `sx`, `sy` are in the crop's pixels; `tol` is how different a colour may be and still count (the How much slider).
+ */
+function shapeCut(c, sx, sy, tol) {
+  const w = c.width,
+    h = c.height,
+    n = w * h,
+    im = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h),
+    d = im.data;
+  // the colour at the tap: the middle of a 5 × 5 patch, so one odd pixel doesn't decide
+  const rs = [],
+    gs = [],
+    bs = [];
+  for (let y = Math.max(0, sy - 2); y <= Math.min(h - 1, sy + 2); y++)
+    for (let x = Math.max(0, sx - 2); x <= Math.min(w - 1, sx + 2); x++) {
+      const i = (y * w + x) * 4;
+      rs.push(d[i]);
+      gs.push(d[i + 1]);
+      bs.push(d[i + 2]);
+    }
+  const mid = (a) => a.sort((p, q) => p - q)[a.length >> 1],
+    S = ref(mid(rs), mid(gs), mid(bs));
+  // colour counts more than brightness, so the shape's own light and shade stay in
+  const far = (k) => {
+    const i = k * 4,
+      L = lum(d[i], d[i + 1], d[i + 2]),
+      dc = Math.hypot(
+        d[i] - L - (S.r - S.L),
+        d[i + 1] - L - (S.g - S.L),
+        d[i + 2] - L - (S.b - S.L)
+      );
+    return Math.hypot(dc * 1.3, (L - S.L) * 0.55);
+  };
+  const keep = new Uint8Array(n),
+    st = [sy * w + sx];
+  keep[st[0]] = 1;
+  while (st.length) {
+    const k = st.pop(),
+      x = k % w;
+    for (const q of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w])
+      if (q >= 0 && q < n && !keep[q] && d[q * 4 + 3] > 0 && far(q) < tol) {
+        keep[q] = 1;
+        st.push(q);
+      }
+  }
+  // holes: whatever the shape surrounds (not reachable from the edge without crossing it) belongs to it
+  const outside = new Uint8Array(n);
+  const seed = (k) => {
+    if (!keep[k] && !outside[k]) {
+      outside[k] = 1;
+      st.push(k);
+    }
+  };
+  for (let x = 0; x < w; x++) (seed(x), seed((h - 1) * w + x));
+  for (let y = 0; y < h; y++) (seed(y * w), seed(y * w + w - 1));
+  while (st.length) {
+    const k = st.pop(),
+      x = k % w;
+    if (x > 0) seed(k - 1);
+    if (x < w - 1) seed(k + 1);
+    if (k >= w) seed(k - w);
+    if (k < n - w) seed(k + w);
+  }
+  let count = 0;
+  const a = new Float32Array(n);
+  for (let k = 0; k < n; k++) if (!outside[k]) ((a[k] = 1), count++);
+  if (count < 12) return null;
+  blur(a, w, h, 1); // soft edge, no jagged pixels
+  for (let k = 0; k < n; k++) d[k * 4 + 3] = Math.round(Math.min(d[k * 4 + 3], a[k] * 255));
+  return im;
+}
+
+/** Draw around it: everything outside the outline becomes transparent. `pts` are in the crop's pixels. */
+function clipTo(im, pts) {
+  const c = document.createElement('canvas');
+  c.width = im.width;
+  c.height = im.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fill();
+  const m = g.getImageData(0, 0, c.width, c.height).data,
+    d = im.data;
+  for (let k = 3; k < d.length; k += 4) d[k] = Math.round((d[k] * m[k]) / 255);
+  return im;
+}
+
+/** How much of the box around what's kept is filled by it: low for a thin line, high for a leaf or a blob. */
+function solidShare(im) {
+  const z = keptArea(im),
+    d = im.data;
+  let n = 0;
+  for (let y = z.y; y < z.y + z.h; y++)
+    for (let x = z.x; x < z.x + z.w; x++) if (d[(y * im.width + x) * 4 + 3] > 128) n++;
+  return n / (z.w * z.h * 0.45); // the kept area has a quarter of room on each side: 1 / 1.5² ≈ 0.45
+}
+
+/** What is visible in a result, with room around it (a quarter of its size), as a rectangle in its pixels. */
+function keptArea(im) {
+  const { width: w, height: h, data: d } = im;
+  let x0 = w,
+    y0 = h,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (d[(y * w + x) * 4 + 3] > 12) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < 0) return { x: 0, y: 0, w, h };
+  const p = Math.max(8, Math.round(Math.max(x1 - x0, y1 - y0) * 0.25)),
+    x = Math.max(0, x0 - p),
+    y = Math.max(0, y0 - p);
+  return { x, y, w: Math.min(w, x1 + p + 1) - x, h: Math.min(h, y1 + p + 1) - y };
+}
+
 /** Main subject: the box's pixels with the AI model's mask as transparency. */
 async function subjectCut(c) {
   const a = await subjectMask(c),
@@ -421,8 +545,23 @@ const MIN = 0.03;
 const MODES = [
   ['subject', 'Main subject', 'Keeps the animal, person or object and drops the background.'],
   ['cloth', 'Design on clothing', 'Removes the garment’s fabric, folds and shadows included.'],
+  ['shape', 'One shape', 'Tap a shape to keep just it, like one leaf from a pattern.'],
   ['all', 'Whole area', 'Keeps everything inside the box.'],
 ];
+const TAP = 0.012; // a press that moves less than this (share of the photo) is a tap, not a drag
+
+/** The outline's points in the crop's pixels. `pts` and `box` are fractions of the photo. */
+const inCrop = (pts, box, c) =>
+  pts.map(([x, y]) => [((x - box.x) / box.w) * c.width, ((y - box.y) / box.h) * c.height]);
+
+/** The box around an outline, as fractions of the photo. */
+function boxOf(pts) {
+  const xs = pts.map((p) => p[0]),
+    ys = pts.map((p) => p[1]),
+    x = Math.max(0, Math.min(...xs)),
+    y = Math.max(0, Math.min(...ys));
+  return { x, y, w: Math.min(1, Math.max(...xs)) - x, h: Math.min(1, Math.max(...ys)) - y };
+}
 
 export default function DesignPicker({ src, onUse, onClose }) {
   const [img, setImg] = useState(null),
@@ -435,13 +574,20 @@ export default function DesignPicker({ src, onUse, onClose }) {
     [tool, setTool] = useState(null), // 'erase' | 'restore' | null
     [brush, setBrush] = useState(6), // % of the result's longer side
     [touched, setTouched] = useState(false),
+    [area, setArea] = useState('box'), // how the area is marked: 'box' or 'draw' (around it)
+    [outline, setOutline] = useState(null), // the drawn outline, points as fractions of the photo
+    [trace, setTrace] = useState(null), // the outline being drawn
+    [seed, setSeed] = useState(null), // One shape: where the customer tapped, fractions of the photo
+    [tol, setTol] = useState(34), // One shape: how different a colour may be (How much)
+    [thin, setThin] = useState(false), // One shape picked only a sliver (a vein, an outline)
     stage = useRef(null),
     drag = useRef(null),
     view = useRef(null),
     edits = useRef(null), // per pixel: 1 brought back, -1 erased, 0 as the mode left it
     painting = useRef(false),
     frame = useRef(0),
-    fabricBox = useRef(null);
+    fabricBox = useRef(null),
+    zoom = useRef(null); // the part of the result the preview shows: what was kept, with room around it
 
   useEffect(() => {
     let live = true;
@@ -473,16 +619,43 @@ export default function DesignPicker({ src, onUse, onClose }) {
         const c = crop(img, box),
           orig = c
             .getContext('2d', { willReadFrequently: true })
-            .getImageData(0, 0, c.width, c.height);
+            .getImageData(0, 0, c.width, c.height),
+          pts = area === 'draw' && outline ? inCrop(outline, box, c) : null;
+        if (mode === 'shape' && !seed) {
+          setCut(null);
+          setBusy('');
+          setErr('Tap the shape you want on the photo.');
+          return;
+        }
         try {
           let base;
           if (mode === 'all')
             base = new ImageData(new Uint8ClampedArray(orig.data), c.width, c.height);
           else if (mode === 'cloth') base = clothCut(c, F);
-          else {
+          else if (mode === 'shape') {
+            const sx = Math.round(((seed.x - box.x) / box.w) * c.width),
+              sy = Math.round(((seed.y - box.y) / box.h) * c.height);
+            if (sx < 0 || sy < 0 || sx >= c.width || sy >= c.height) {
+              setCut(null);
+              setErr('Tap inside the area you marked.');
+              return;
+            }
+            if (pts) {
+              // the outline first, so the shape can't run outside it
+              const g = c.getContext('2d');
+              g.globalCompositeOperation = 'destination-in';
+              g.beginPath();
+              pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+              g.closePath();
+              g.fill();
+              g.globalCompositeOperation = 'source-over';
+            }
+            base = shapeCut(c, sx, sy, tol);
+          } else {
             setBusy('Cutting out the subject…');
             base = await subjectCut(c);
           }
+          if (base && pts) base = clipTo(base, pts);
           if (!live) return;
           setBusy('');
           edits.current = new Int8Array(c.width * c.height);
@@ -490,11 +663,16 @@ export default function DesignPicker({ src, onUse, onClose }) {
           if (!base) {
             setCut(null);
             setErr(
-              'Nothing but fabric in the box. Draw it around the design, or try Main subject.'
+              mode === 'shape'
+                ? 'Nothing was picked there. Tap the middle of the shape, or move How much up.'
+                : 'Nothing but fabric in the box. Draw it around the design, or try Main subject.'
             );
             return;
           }
           setErr('');
+          zoom.current = keptArea(base);
+          // a sliver: probably a vein or outline inside the shape rather than the shape
+          setThin(mode === 'shape' && solidShare(base) < 0.35);
           setCut({ base, orig });
         } catch {
           if (!live) return;
@@ -511,7 +689,7 @@ export default function DesignPicker({ src, onUse, onClose }) {
       live = false;
       clearTimeout(t);
     };
-  }, [img, box, F, mode]);
+  }, [img, box, F, mode, area, outline, seed, tol]);
 
   /** The mode's result with the brush strokes applied. */
   const composed = () => {
@@ -533,11 +711,18 @@ export default function DesignPicker({ src, onUse, onClose }) {
   };
   const draw = () => {
     const c = view.current,
-      im = composed();
-    if (!c || !im) return;
-    c.width = im.width;
-    c.height = im.height;
-    c.getContext('2d').putImageData(im, 0, 0);
+      im = composed(),
+      z = zoom.current;
+    if (!c || !im || !z) return;
+    const full = document.createElement('canvas');
+    full.width = im.width;
+    full.height = im.height;
+    full.getContext('2d').putImageData(im, 0, 0);
+    // the preview zooms in on what was kept, so a small shape isn't lost in an empty box
+    const s = Math.max(1, Math.min(4, 360 / Math.max(z.w, z.h)));
+    c.width = Math.round(z.w * s);
+    c.height = Math.round(z.h * s);
+    c.getContext('2d').drawImage(full, z.x, z.y, z.w, z.h, 0, 0, c.width, c.height);
   };
   useEffect(draw, [cut]);
 
@@ -545,15 +730,18 @@ export default function DesignPicker({ src, onUse, onClose }) {
   const paint = (e) => {
     if (!tool || !cut) return;
     const c = view.current,
+      z = zoom.current,
+      W = cut.base.width,
+      H = cut.base.height,
       r0 = c.getBoundingClientRect(),
-      x = ((e.clientX - r0.left) / r0.width) * c.width,
-      y = ((e.clientY - r0.top) / r0.height) * c.height,
-      r = (brush / 100) * Math.max(c.width, c.height),
+      x = z.x + ((e.clientX - r0.left) / r0.width) * z.w,
+      y = z.y + ((e.clientY - r0.top) / r0.height) * z.h,
+      r = (brush / 100) * Math.max(z.w, z.h),
       v = tool === 'erase' ? -1 : 1,
       E = edits.current;
-    for (let yy = Math.max(0, Math.floor(y - r)); yy <= Math.min(c.height - 1, y + r); yy++)
-      for (let xx = Math.max(0, Math.floor(x - r)); xx <= Math.min(c.width - 1, x + r); xx++)
-        if ((xx - x) ** 2 + (yy - y) ** 2 <= r * r) E[yy * c.width + xx] = v;
+    for (let yy = Math.max(0, Math.floor(y - r)); yy <= Math.min(H - 1, y + r); yy++)
+      for (let xx = Math.max(0, Math.floor(x - r)); xx <= Math.min(W - 1, x + r); xx++)
+        if ((xx - x) ** 2 + (yy - y) ** 2 <= r * r) E[yy * W + xx] = v;
     if (!touched) setTouched(true);
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(draw);
@@ -574,16 +762,42 @@ export default function DesignPicker({ src, onUse, onClose }) {
   };
   const down = (e) => {
     const p = at(e),
-      m = e.target.dataset.h || (e.target.classList.contains('pick-box') ? 'move' : 'new');
-    drag.current = { mode: m, p, b: box };
+      m =
+        area === 'draw'
+          ? 'trace'
+          : e.target.dataset.h || (e.target.classList.contains('pick-box') ? 'move' : 'new');
+    drag.current = { mode: m, p, b: box, far: false };
+    if (m === 'trace') setTrace([[p.x, p.y]]);
     e.currentTarget.setPointerCapture(e.pointerId);
     e.preventDefault();
+  };
+  const up = () => {
+    const D = drag.current;
+    drag.current = null;
+    if (!D) return;
+    // a tap, not a drag: in One shape it picks the shape there
+    if (!D.far) {
+      setTrace(null);
+      if (mode === 'shape') setSeed(D.p);
+      return;
+    }
+    if (D.mode === 'trace' && trace && trace.length > 4) {
+      const b = boxOf(trace);
+      if (b.w > MIN && b.h > MIN) {
+        setOutline(trace);
+        setBox(b);
+      }
+    }
+    setTrace(null);
   };
   const moveTo = (e) => {
     const D = drag.current;
     if (!D) return;
-    const p = at(e),
-      dx = p.x - D.p.x,
+    const p = at(e);
+    if (!D.far && Math.hypot(p.x - D.p.x, p.y - D.p.y) < TAP) return;
+    D.far = true;
+    if (D.mode === 'trace') return setTrace((t) => [...(t || []), [p.x, p.y]]);
+    const dx = p.x - D.p.x,
       dy = p.y - D.p.y,
       b = D.b;
     let x0 = b.x,
@@ -638,12 +852,22 @@ export default function DesignPicker({ src, onUse, onClose }) {
   const pickMode = (m) => {
     if (m === mode) return;
     if (m === 'subject') warmUp();
+    if (m === 'shape' && area === 'box' && mode === 'cloth')
+      setBox({ x: 0.02, y: 0.02, w: 0.96, h: 0.96 }); // tap anywhere on the photo
     // the fabric finder's box suits clothing; a subject usually wants most of the photo
     if (m === 'cloth' && fabricBox.current) setBox(fabricBox.current);
     setMode(m);
   };
 
+  const pickArea = (a) => {
+    if (a === area) return;
+    setArea(a);
+    setOutline(null);
+    setTrace(null);
+    if (a === 'box') setBox({ x: 0.02, y: 0.02, w: 0.96, h: 0.96 });
+  };
   const pct = (v) => v * 100 + '%';
+  const path = (pts) => pts.map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
   return (
     <div className="picker-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
@@ -664,15 +888,61 @@ export default function DesignPicker({ src, onUse, onClose }) {
         </div>
         <div className="picker-body">
           <div className="pick-left">
+            <div className="pick-area seg" role="group" aria-label="Mark the area">
+              <button
+                type="button"
+                className={area === 'box' ? 'on' : ''}
+                aria-pressed={area === 'box'}
+                onClick={() => pickArea('box')}
+              >
+                Box
+              </button>
+              <button
+                type="button"
+                className={area === 'draw' ? 'on' : ''}
+                aria-pressed={area === 'draw'}
+                onClick={() => pickArea('draw')}
+              >
+                Draw around it
+              </button>
+            </div>
             <div
-              className="pick-stage"
+              className={'pick-stage' + (mode === 'shape' ? ' tapping' : '')}
               ref={stage}
               onPointerDown={down}
               onPointerMove={moveTo}
-              onPointerUp={() => (drag.current = null)}
+              onPointerUp={up}
+              onPointerCancel={() => ((drag.current = null), setTrace(null))}
             >
               <img src={src} alt="Your photo" draggable="false" />
-              {box && (
+              {area === 'draw' && (outline || trace) && (
+                <svg
+                  className="pick-trace"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  {outline && !trace && (
+                    <>
+                      <path
+                        className="pick-shade"
+                        d={`M0 0H100V100H0Z M${path(outline).replace(/ /g, ' L')} Z`}
+                        fillRule="evenodd"
+                      />
+                      <polygon points={path(outline)} />
+                    </>
+                  )}
+                  {trace && <polyline points={path(trace)} />}
+                </svg>
+              )}
+              {mode === 'shape' && seed && (
+                <span
+                  className="pick-seed"
+                  style={{ left: pct(seed.x), top: pct(seed.y) }}
+                  aria-hidden="true"
+                />
+              )}
+              {box && area === 'box' && (
                 <div
                   className="pick-box"
                   tabIndex={0}
@@ -693,7 +963,12 @@ export default function DesignPicker({ src, onUse, onClose }) {
               )}
             </div>
             <p className="hint small">
-              Drag the box or its corners, or draw a new box around what you want.
+              {area === 'draw'
+                ? outline
+                  ? 'Draw again to change the outline.'
+                  : 'Draw a line all the way around what you want.'
+                : 'Drag the box or its corners, or draw a new box around what you want.'}
+              {mode === 'shape' && ' Tap the shape to keep.'}
             </p>
           </div>
           <div className="pick-side">
@@ -720,6 +995,27 @@ export default function DesignPicker({ src, onUse, onClose }) {
                 </span>
               )}
             </div>
+            {mode === 'shape' && seed && (
+              <label className="pick-size pick-tol">
+                How much
+                <input
+                  type="range"
+                  min="10"
+                  max="90"
+                  value={tol}
+                  onChange={(e) => setTol(+e.target.value)}
+                  aria-describedby="tol-help"
+                />
+                <span id="tol-help" className="sr">
+                  Less keeps only the tapped colour; more takes in similar colours around it.
+                </span>
+              </label>
+            )}
+            {thin && cut && (
+              <p className="pick-note" role="status">
+                Only a thin line was picked. Tap a wider part of the shape, or move How much up.
+              </p>
+            )}
             {cut && (
               <div className="pick-tools">
                 <div className="seg" role="group" aria-label="Touch up">

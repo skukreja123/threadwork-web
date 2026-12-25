@@ -606,3 +606,59 @@ test('a sleeping server: grey cards hold the space, a notice after 5 s, nothing 
   await page.reload();
   await expect(page.locator('button.pcard').first()).toBeVisible({ timeout: 2000 });
 });
+
+test('from a photo, one shape: tap one leaf of a pattern and keep just it; or draw around the flower', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page
+    .locator('label.source', { hasText: 'From a photo' })
+    .locator('input[type=file]')
+    .setInputFiles('e2e/fixtures/leaves.png');
+  const pk = page.locator('.picker');
+  await pk.getByRole('button', { name: /One shape/ }).click();
+  await expect(pk.getByText('Tap the shape you want on the photo.')).toBeVisible();
+  const st = await pk.locator('.pick-stage').boundingBox();
+  const at = (x, y) => [st.x + (st.width * x) / 600, st.y + (st.height * y) / 600];
+  // on the vein first: only the line is picked, and the studio says so
+  await page.mouse.click(...at(150, 200));
+  await expect(pk.getByText('Only a thin line was picked.', { exact: false })).toBeVisible();
+  await page.mouse.click(...at(168, 191)); // the top-left leaf, beside its vein
+  await expect(pk.getByText('Only a thin line was picked.', { exact: false })).toHaveCount(0);
+  const colours = () =>
+    pk.locator('.pick-result canvas').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let green = 0,
+        pink = 0,
+        vein = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        if (d[i + 1] > 150 && d[i] < 100) green++;
+        if (d[i] > 200 && d[i + 2] > 120 && d[i + 1] < 120) pink++;
+        if (d[i + 1] < 120 && d[i + 1] > 90 && d[i] < 60) vein++;
+      }
+      return { green, pink, vein, w: c.width, h: c.height };
+    });
+  await expect.poll(async () => (await colours()).green).toBeGreaterThan(1000);
+  const one = await colours();
+  expect(one.pink).toBe(0); // only the leaf
+  expect(one.vein).toBeGreaterThan(20); // its vein, a different colour inside it, is kept
+  expect(one.h).toBeLessThan(one.w * 3); // zoomed in on the leaf, not the whole photo
+  await expect(pk.getByLabel('How much')).toBeVisible();
+  // draw around the pink flower and keep the whole area inside the line
+  await pk.getByRole('button', { name: /Whole area/ }).click();
+  await pk.getByRole('button', { name: 'Draw around it' }).click();
+  const [cx, cy] = at(440, 440);
+  await page.mouse.move(cx + 80, cy);
+  await page.mouse.down();
+  for (let a = 0; a <= 370; a += 10)
+    await page.mouse.move(
+      cx + 80 * Math.cos((a * Math.PI) / 180),
+      cy + 80 * Math.sin((a * Math.PI) / 180)
+    );
+  await page.mouse.up();
+  await expect.poll(async () => (await colours()).green).toBeLessThan(50); // nothing outside the line
+  expect((await colours()).pink).toBeGreaterThan(1000);
+  await pk.getByRole('button', { name: 'Use this design' }).click();
+  await expect(pk).toHaveCount(0);
+});

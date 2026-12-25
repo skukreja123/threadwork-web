@@ -123,10 +123,10 @@
   color: var(--graphite);
   font-weight: 500;
 }
-/* three ways to take the design: one row of choices, each with a line saying what it keeps */
+/* the ways to take the design: one row of choices, each with a line saying what it keeps */
 .pick-modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin-top: 12px;
 }
@@ -199,7 +199,7 @@
     grid-template-columns: 1fr;
   }
   .pick-modes {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
   }
   .pick-modes button span {
     display: none;
@@ -208,4 +208,61 @@
 .picker h2 {
   margin: 0 0 4px;
   font-size: clamp(1.5rem, 3vw, 2.1rem);
+}
+
+/* Box or Draw around it */
+.pick-area {
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+}
+/* the outline: while drawing, a yellow line; once drawn, everything outside it dimmed */
+.pick-trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pick-trace polyline,
+.pick-trace polygon {
+  fill: none;
+  stroke: var(--chalk);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.pick-trace polygon {
+  stroke-dasharray: 6 4;
+}
+.pick-shade {
+  fill: rgba(20, 25, 67, 0.45);
+}
+/* One shape: a pin where the customer tapped */
+.pick-stage.tapping {
+  cursor: pointer;
+}
+.pick-seed {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: var(--indigo);
+  box-shadow:
+    0 0 0 2px var(--indigo),
+    0 4px 10px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.pick-tol input {
+  width: 160px;
+}
+.pick-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--chalk-deep);
+  background: var(--paper);
+  border-radius: 6px;
+  font-size: 0.88rem;
 }

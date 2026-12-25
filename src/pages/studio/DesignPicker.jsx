@@ -563,7 +563,16 @@ function boxOf(pts) {
   return { x, y, w: Math.min(1, Math.max(...xs)) - x, h: Math.min(1, Math.max(...ys)) - y };
 }
 
-export default function DesignPicker({ src, onUse, onClose }) {
+const TIP = 'naqsh-tip-one-shape'; // set once the customer has seen the One shape tip
+const seenTip = () => {
+  try {
+    return !!localStorage.getItem(TIP);
+  } catch {
+    return true;
+  }
+};
+
+export default function DesignPicker({ src, onUse, onClose, startMode = null }) {
   const [img, setImg] = useState(null),
     [F, setF] = useState(null),
     [box, setBox] = useState(null), // fractions of the photo
@@ -580,6 +589,7 @@ export default function DesignPicker({ src, onUse, onClose }) {
     [seed, setSeed] = useState(null), // One shape: where the customer tapped, fractions of the photo
     [tol, setTol] = useState(34), // One shape: how different a colour may be (How much)
     [thin, setThin] = useState(false), // One shape picked only a sliver (a vein, an outline)
+    [tip, setTip] = useState(() => !seenTip()), // the first time: how One shape works
     stage = useRef(null),
     drag = useRef(null),
     view = useRef(null),
@@ -599,7 +609,7 @@ export default function DesignPicker({ src, onUse, onClose }) {
           b = findDesign(px, f);
         fabricBox.current = { x: b.x / px.w, y: b.y / px.h, w: b.w / px.w, h: b.h / px.h };
         // a worn garment fills much of the middle with one colour; anything else is a scene with a subject
-        const m = f.share > 0.3 ? 'cloth' : 'subject';
+        const m = startMode || (f.share > 0.3 ? 'cloth' : 'subject');
         setImg(i);
         setF(f);
         setMode(m);
@@ -608,7 +618,7 @@ export default function DesignPicker({ src, onUse, onClose }) {
       })
       .catch((e) => setErr(e.message));
     return () => (live = false);
-  }, [src]);
+  }, [src, startMode]);
 
   // the cut-out follows the box and the mode, a moment after they stop changing
   useEffect(() => {
@@ -872,6 +882,28 @@ export default function DesignPicker({ src, onUse, onClose }) {
     <div className="picker-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
         <h2 id="picker-title">Take the design from your photo</h2>
+        {tip && (
+          <p className="pick-tip" role="note">
+            <b>New:</b>{' '}
+            {mode === 'shape'
+              ? 'tap the part you want on the photo, like one leaf from a pattern. Draw around it to keep the tap from spreading.'
+              : 'choose One shape and tap the part you want, like one leaf from a pattern.'}
+            <button
+              type="button"
+              className="textbtn"
+              onClick={() => {
+                setTip(false);
+                try {
+                  localStorage.setItem(TIP, '1');
+                } catch {
+                  // fine: the tip shows again next time
+                }
+              }}
+            >
+              Got it
+            </button>
+          </p>
+        )}
         <div className="pick-modes" role="group" aria-label="What to take">
           {MODES.map(([k, label, hint]) => (
             <button

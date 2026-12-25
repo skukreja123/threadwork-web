@@ -1,0 +1,175 @@
+/* ---------- homepage: Snap it. Tap it. Wear it. (SnapTapWear.jsx) ---------- */
+.snap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+}
+.snap h2 {
+  max-width: 16ch;
+}
+.snap-steps {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 24px;
+  padding: 0;
+  list-style: none;
+  color: var(--stone);
+  counter-reset: snap;
+}
+.snap-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  counter-increment: snap;
+}
+.snap-steps li::before {
+  content: counter(snap);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--chalk);
+  color: var(--indigo-deep);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.snap-steps b {
+  color: var(--indigo);
+}
+.snap-try {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.snap-try input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.snap-try:has(input:focus-visible) {
+  outline: 3px solid var(--chalk-deep);
+  outline-offset: 3px;
+}
+.snap-note {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--chalk);
+  background: var(--surface);
+  border-radius: 6px;
+}
+.snap .mu.small {
+  margin-top: 12px;
+  font-size: 0.82rem;
+}
+.snap-demo {
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.snap-shirt {
+  fill: #fff;
+  stroke: var(--indigo);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.snap-tap {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 4;
+  opacity: 0;
+}
+.snap-dim {
+  opacity: 0;
+}
+/* the pick stays put until it is carried to the shirt's chest */
+.snap-pick {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .snap-tap {
+    animation: snap-tap 6s ease-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .snap-dim {
+    animation: snap-dim 6s ease infinite;
+  }
+  .snap-pick {
+    animation: snap-carry 6s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+  }
+}
+/* still: the leaf picked on the fabric and on the shirt, side by side */
+@media (prefers-reduced-motion: reduce) {
+  .snap-dim {
+    opacity: 0.45;
+  }
+  .snap-pick {
+    transform: translate(216px, 18px) scale(0.85);
+  }
+}
+@keyframes snap-tap {
+  0%,
+  6% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  26% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes snap-dim {
+  0%,
+  18% {
+    opacity: 0;
+  }
+  28%,
+  86% {
+    opacity: 0.45;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes snap-carry {
+  0%,
+  30% {
+    transform: none;
+    opacity: 1;
+  }
+  36% {
+    transform: translate(0, -10px) scale(1.12);
+    opacity: 1;
+  }
+  58%,
+  90% {
+    transform: translate(216px, 18px) scale(0.85);
+    opacity: 1;
+  }
+  97%,
+  100% {
+    transform: translate(216px, 18px) scale(0.85);
+    opacity: 0;
+  }
+}
+@media (max-width: 760px) {
+  .snap {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}

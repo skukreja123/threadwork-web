@@ -7,6 +7,7 @@
 @import './header.css'; /* the site header and logo */
 @import './home-hero.css'; /* home: the cutting-mat hero */
 @import './home-sections.css'; /* home: collection, how it works, finishes, plans, questions, contact */
+@import './home-snap.css'; /* homepage: Snap it. Tap it. Wear it. */
 @import './footer.css'; /* the site footer */
 @import './studio.css'; /* studio: layout, mat, panel */
 @import './boxes.css'; /* boxes used by admin and about */

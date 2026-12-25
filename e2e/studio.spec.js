@@ -662,3 +662,35 @@ test('from a photo, one shape: tap one leaf of a pattern and keep just it; or dr
   await pk.getByRole('button', { name: 'Use this design' }).click();
   await expect(pk).toHaveCount(0);
 });
+
+test('homepage Snap it, Tap it, Wear it: a photo chosen there opens in the studio in One shape, with a first-time tip', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Take a design from any photo/ }).click();
+  const snap = page.locator('#snap');
+  await expect(
+    snap.getByRole('heading', { name: /Snap it\. Tap it\. Wear it\./ })
+  ).toBeInViewport();
+  await snap.locator('input[type=file]').setInputFiles('e2e/fixtures/leaves.png');
+  await expect(page).toHaveURL(/\/design\//);
+  const pk = page.locator('.picker');
+  await expect(pk.getByRole('button', { name: /One shape/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(pk.getByRole('note')).toContainText('tap the part you want');
+  await pk.getByRole('button', { name: 'Got it' }).click();
+  await expect(pk.getByRole('note')).toHaveCount(0);
+  await pk.getByRole('button', { name: 'Cancel' }).click();
+  // the studio's card says it's new, and the tip doesn't come back
+  await expect(
+    page.locator('label.source', { hasText: 'From a photo' }).getByText('New')
+  ).toBeVisible();
+  await page
+    .locator('label.source', { hasText: 'From a photo' })
+    .locator('input[type=file]')
+    .setInputFiles('e2e/fixtures/leaves.png');
+  await expect(page.locator('.picker')).toBeVisible();
+  await expect(page.locator('.picker').getByRole('note')).toHaveCount(0);
+});

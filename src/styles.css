@@ -1,5 +1,5 @@
 /*
- * SKThread, "the cutting table".
+ * Naqsh, "the cutting table".
  * Indigo cutting mat for anything you look at in 3D, cool pattern paper for everything you read,
  * tailor's-chalk yellow for marks and the one button that matters, a yellow tape measure as the edge.
  */
@@ -385,17 +385,23 @@ input[type='checkbox'] {
   text-decoration: none;
   letter-spacing: 0.01em;
 }
-/* "SK" on a woven label: stitched all round, like the tag sewn into a collar */
+/* نقش on a woven label: stitched all round, like the tag sewn into a collar */
 .logo-tag {
   position: relative;
   display: inline-grid;
   place-items: center;
-  padding: 0.2em 0.38em 0.16em;
+  padding: 0.08em 0.38em 0.06em;
   border-radius: 6px;
   background: var(--indigo);
   color: var(--chalk);
   font-size: 0.82em;
   letter-spacing: 0.04em;
+}
+.logo-tag svg {
+  display: block;
+  height: 1.3em;
+  width: auto;
+  fill: currentColor;
 }
 .logo-tag::after {
   content: '';
@@ -405,7 +411,7 @@ input[type='checkbox'] {
   border-radius: 4px;
   opacity: 0.85;
 }
-/* "Thread" over a running stitch */
+/* "Naqsh" over a running stitch */
 .logo-word {
   background: linear-gradient(90deg, var(--indigo) 55%, transparent 55%) 0 100% / 9px 2.5px repeat-x;
   padding-bottom: 4px;

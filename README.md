@@ -1,4 +1,4 @@
-# Threadwork web (React + Vite + three.js)
+# Naqsh web (React + Vite + three.js)
 
 1. `npm install`
 2. `cp .env.example .env` (set VITE_API_URL to your backend)

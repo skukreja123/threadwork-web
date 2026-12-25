@@ -114,7 +114,7 @@ function Gallery() {
             <Card
               key={d.id}
               d={d}
-              badge={d.official && <span className="dbadge">SKThread design</span>}
+              badge={d.official && <span className="dbadge">Naqsh design</span>}
             >
               <p className="duses">
                 {d.uses > 0 ? `Ordered ${d.uses} time${d.uses > 1 ? 's' : ''}` : 'New'}

@@ -677,7 +677,7 @@ function DesignsReview() {
             <article key={d.id} className="dcard">
               <div className="dprev">
                 {d.preview_url && <img src={imgSrc(d.preview_url)} alt={d.name} loading="lazy" />}
-                {d.official && <span className="dbadge">SKThread design</span>}
+                {d.official && <span className="dbadge">Naqsh design</span>}
               </div>
               <div className="dbody">
                 <h3>{d.name}</h3>

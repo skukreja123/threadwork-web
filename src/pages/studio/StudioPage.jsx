@@ -26,6 +26,7 @@ import SaveDesign from './SaveDesign';
 import { dataFromLayers, layersFromData, layersFromOrder } from '@/lib/design/savedDesigns';
 import TextPanel from './TextPanel';
 import AiPanel from './AiPanel';
+import PopularPicks from './PopularPicks';
 import { buildMockup, previewImage, toBlob } from '@/lib/design/mockup';
 import { api, imgSrc, ownPath } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
@@ -720,6 +721,7 @@ function Inner({ p, user, openLogin }) {
                     <AiPanel onDraw={gen} disabled={full} side={view} />
                   </div>
                 )}
+                <PopularPicks onAdd={add} disabled={full} />
                 {saveOpen && user && (
                   <SaveDesign
                     user={user}

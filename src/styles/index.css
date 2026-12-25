@@ -19,6 +19,7 @@
 @import './production-sheet.css'; /* admin: production sheet */
 @import './studio-panel.css'; /* studio: ways to add, the selected picture */
 @import './studio-ai.css'; /* studio: Draw with AI */
+@import './studio-picks.css'; /* studio: Popular picks */
 @import './admin.css'; /* admin workbench */
 @import './checkout.css'; /* delivery page */
 @import './designs.css'; /* designs page, save dialog, embroidery check, order stages */

@@ -23,6 +23,55 @@
 .nav nav .btn {
   white-space: nowrap;
 }
+/* phone-only pieces: the Menu button and a Sign up button kept outside the folded menu (small-screens.css shows them) */
+.menu-btn,
+.nav-quick {
+  display: none;
+}
+.menu-btn {
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--indigo);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--indigo);
+  font: 600 0.95rem var(--body);
+  cursor: pointer;
+}
+.menu-btn:focus-visible {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+.menu-icon {
+  display: grid;
+  gap: 3px;
+  width: 16px;
+}
+.menu-icon i {
+  display: block;
+  height: 2px;
+  background: currentColor;
+  border-radius: 1px;
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease;
+}
+.menu-btn[aria-expanded='true'] .menu-icon i:nth-child(1) {
+  transform: translateY(5px) rotate(45deg);
+}
+.menu-btn[aria-expanded='true'] .menu-icon i:nth-child(2) {
+  opacity: 0;
+}
+.menu-btn[aria-expanded='true'] .menu-icon i:nth-child(3) {
+  transform: translateY(-5px) rotate(-45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-icon i {
+    transition: none;
+  }
+}
 .nav .who {
   color: var(--stone);
   font-size: 0.92rem;

@@ -439,3 +439,25 @@ test('top designs on a phone: the tape-measure bar scrolls the row', async ({ pa
   await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
   await expect.poll(() => page.locator('.tops-row').evaluate((r) => r.scrollLeft > 0)).toBe(true);
 });
+
+test('on a phone the menu folds behind a Menu button and opens with every link', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await expect(page.getByRole('link', { name: 'Designs', exact: true })).toBeHidden();
+  await menu.click();
+  await expect(page.getByRole('button', { name: 'Close' })).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
+  for (const name of ['How it works', 'Designs', 'About', 'Log in'])
+    await expect(page.locator('#site-menu').getByRole('link', { name, exact: true })).toBeVisible();
+  await page.locator('#site-menu').getByRole('link', { name: 'Designs', exact: true }).click();
+  await expect(page).toHaveURL(/\/designs$/);
+  await expect(page.locator('#site-menu')).toBeHidden();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#site-menu')).toBeHidden();
+});

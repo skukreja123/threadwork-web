@@ -40,19 +40,62 @@
   .sec {
     padding-top: 72px;
   }
-  .nav nav {
-    gap: 8px;
-  }
   .logo {
     font-size: 1.6rem;
   }
-  .nav nav .btn {
-    padding: 0.4rem 0.7rem;
+  /* the menu folds behind the Menu button (see header.css) */
+  .navin {
+    position: relative;
+    gap: 10px;
+  }
+  .nav-quick {
+    display: inline-flex;
+    margin-left: auto;
+    padding: 0.4rem 0.8rem;
     font-size: 0.92rem;
   }
-  .nav nav .lnk:not([href='/about']),
-  .nav .who {
+  .menu-btn {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .nav-quick + .menu-btn {
+    margin-left: 0;
+  }
+  .nav nav {
     display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 20px 18px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--seam);
+    box-shadow: 0 14px 24px -18px rgba(20, 25, 67, 0.45);
+  }
+  .nav nav.open {
+    display: flex;
+  }
+  .nav nav .lnk {
+    padding: 14px 2px;
+    border-bottom: 1px dashed var(--seam);
+    text-align: left;
+    text-decoration: none;
+    font-size: 1.08rem;
+  }
+  .nav nav .who {
+    padding: 14px 2px 4px;
+  }
+  .nav nav .btn {
+    margin-top: 12px;
+    justify-content: center;
+    padding: 0.7rem 1rem;
+    font-size: 1rem;
+  }
+  .nav nav .btn + .btn {
+    margin-top: 8px;
   }
   .howto,
   .plans,

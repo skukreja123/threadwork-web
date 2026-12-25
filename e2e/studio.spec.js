@@ -389,19 +389,28 @@ test('embroidery check: flat art passes, thin lines get a warning that a bigger 
     .locator('input[type=file]')
     .first()
     .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
-  await page.locator('.finish').getByRole('button', { name: /^Embroidery/ }).click();
+  await page
+    .locator('.finish')
+    .getByRole('button', { name: /^Embroidery/ })
+    .click();
   await expect(page.getByText('Good for embroidery at this size.')).toBeVisible();
 
   await page
     .locator('input[type=file]')
     .first()
     .setInputFiles(path.join(here, 'fixtures', 'thin-lines.png'));
-  await page.locator('.finish').getByRole('button', { name: /^Embroidery/ }).click();
+  await page
+    .locator('.finish')
+    .getByRole('button', { name: /^Embroidery/ })
+    .click();
   await expect(page.getByText(/thinner than 1 mm/)).toBeVisible();
   await page.getByRole('button', { name: /^Make it \d+ cm$/ }).click();
   await expect(page.getByText('Good for embroidery at this size.')).toBeVisible();
   // print needs no such check
-  await page.locator('.finish').getByRole('button', { name: /^Print/ }).click();
+  await page
+    .locator('.finish')
+    .getByRole('button', { name: /^Print/ })
+    .click();
   await expect(page.getByText(/thinner than 1 mm/)).toHaveCount(0);
 });
 
@@ -511,12 +520,16 @@ test('popular picks: for her and for him, print or embroidery; a pick goes on as
 }) => {
   await page.goto('/design/p-tee');
   const picks = page.locator('.picks');
+  await expect(picks.locator('.pick')).toHaveCount(6);
+  await picks.getByRole('button', { name: /Show all/ }).click();
   await expect(picks.getByRole('button', { name: /Add Butterfly/ })).toBeVisible();
   await picks.getByRole('tab', { name: 'For him' }).click();
   await expect(picks.getByRole('button', { name: /Add Butterfly/ })).toHaveCount(0);
+  await expect(picks.getByRole('button', { name: /Add Wink/ })).toBeVisible(); // smileys show for him and for her
   await picks.getByRole('button', { name: 'Print', exact: true }).click();
-  await expect(picks.locator('.pick')).toHaveCount(2);
+  await expect(picks.locator('.pick')).toHaveCount(3);
   await picks.getByRole('button', { name: 'Embroidery', exact: true }).click();
+  await picks.getByRole('button', { name: /Show all/ }).click();
   await picks.getByRole('button', { name: /Add Cricket/ }).click();
   await expect(page.locator('.fin.emb')).toHaveAttribute('aria-pressed', 'true');
 });

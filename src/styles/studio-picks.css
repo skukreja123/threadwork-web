@@ -131,3 +131,7 @@
     transform: none;
   }
 }
+.picks-more {
+  display: block;
+  margin: 10px auto 0;
+}

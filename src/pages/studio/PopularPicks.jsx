@@ -11,14 +11,25 @@ const FILES = import.meta.glob('@/assets/picks/*.{svg,png}', {
 });
 const art = (name) => Object.entries(FILES).find(([path]) => path.endsWith('/' + name))?.[1];
 
+// group: her, him, or both (shown in both tabs).
 // kind: what it is made for. Embroidery picks have flat colours and clean edges, so they print well too.
 export const PICKS = [
+  { file: 'both-line-smile.svg', name: 'Line smile', group: 'both', kind: 'embroidery' },
+  { file: 'both-wink.svg', name: 'Wink', group: 'both', kind: 'embroidery' },
+  { file: 'both-doodle.svg', name: 'Doodle smile', group: 'both', kind: 'embroidery' },
+  { file: 'both-heart-eyes.svg', name: 'Heart eyes', group: 'both', kind: 'embroidery' },
+  { file: 'both-cool.svg', name: 'Sunglasses', group: 'both', kind: 'embroidery' },
+  { file: 'both-kawaii.svg', name: 'Blush', group: 'both', kind: 'embroidery' },
+  { file: 'both-laugh.svg', name: 'Laughing', group: 'both', kind: 'embroidery' },
+  { file: 'both-drip.svg', name: 'Drippy smile', group: 'both', kind: 'print' },
+  { file: 'her-daisy-smile.svg', name: 'Daisy smile', group: 'her', kind: 'embroidery' },
   { file: 'her-daisies.svg', name: 'Daisies', group: 'her', kind: 'embroidery' },
   { file: 'her-butterfly.svg', name: 'Butterfly', group: 'her', kind: 'embroidery' },
   { file: 'her-strawberry.svg', name: 'Strawberry', group: 'her', kind: 'embroidery' },
   { file: 'her-moon.svg', name: 'Moon and stars', group: 'her', kind: 'embroidery' },
   { file: 'her-blossom.svg', name: 'Cherry blossom', group: 'her', kind: 'print' },
   { file: 'her-tulips.svg', name: 'Tulips', group: 'her', kind: 'print' },
+  { file: 'him-headphones.svg', name: 'Headphones smile', group: 'him', kind: 'embroidery' },
   { file: 'him-mountain.svg', name: 'Mountain badge', group: 'him', kind: 'embroidery' },
   { file: 'him-cricket.svg', name: 'Cricket', group: 'him', kind: 'embroidery' },
   { file: 'him-bolt.svg', name: 'Lightning patch', group: 'him', kind: 'embroidery' },
@@ -29,6 +40,7 @@ export const PICKS = [
   .map((p) => ({ ...p, url: art(p.file) }))
   .filter((p) => p.url);
 
+const FEW = 6; // picks shown before Show all
 const GROUPS = [
   ['her', 'For her'],
   ['him', 'For him'],
@@ -62,8 +74,16 @@ function toPng(url) {
 export default function PopularPicks({ onAdd, disabled }) {
   const [group, setGroup] = useState('her'),
     [kind, setKind] = useState('all'),
-    [err, setErr] = useState('');
-  const list = PICKS.filter((p) => p.group === group && (kind === 'all' || p.kind === kind));
+    [err, setErr] = useState(''),
+    [more, setMore] = useState(false); // all picks, or the first FEW
+  // the tab's own picks and the smileys taken in turn, so the first few show some of each
+  const fits = (p) => kind === 'all' || p.kind === kind,
+    own = PICKS.filter((p) => p.group === group && fits(p)),
+    both = PICKS.filter((p) => p.group === 'both' && fits(p)),
+    list = Array.from({ length: Math.max(own.length, both.length) }, (_, i) => [own[i], both[i]])
+      .flat()
+      .filter(Boolean);
+  const shown = more ? list : list.slice(0, FEW);
   const use = async (p) => {
     setErr('');
     try {
@@ -83,7 +103,10 @@ export default function PopularPicks({ onAdd, disabled }) {
               role="tab"
               aria-selected={group === k}
               className={group === k ? 'on' : ''}
-              onClick={() => setGroup(k)}
+              onClick={() => {
+                setGroup(k);
+                setMore(false);
+              }}
             >
               {l}
             </button>
@@ -97,14 +120,17 @@ export default function PopularPicks({ onAdd, disabled }) {
             key={k}
             aria-pressed={kind === k}
             className={kind === k ? 'on' : ''}
-            onClick={() => setKind(k)}
+            onClick={() => {
+              setKind(k);
+              setMore(false);
+            }}
           >
             {l}
           </button>
         ))}
       </div>
       <ul className="picks-grid">
-        {list.map((p) => (
+        {shown.map((p) => (
           <li key={p.file}>
             <button
               className="pick"
@@ -123,6 +149,15 @@ export default function PopularPicks({ onAdd, disabled }) {
           </li>
         ))}
       </ul>
+      {list.length > FEW && (
+        <button
+          className="textbtn picks-more"
+          aria-expanded={more}
+          onClick={() => setMore((m) => !m)}
+        >
+          {more ? 'Show fewer' : `Show all ${list.length}`}
+        </button>
+      )}
       {err && <p className="err">{err}</p>}
     </section>
   );

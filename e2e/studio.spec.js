@@ -284,3 +284,82 @@ test("sign in with Google: Google's button, the server checks the credential, th
     'Google Customer'
   );
 });
+
+const logIn = (page, role = 'customer') =>
+  page.addInitScript((role) => {
+    // only on the first page: a test may switch the account later
+    if (localStorage.getItem('tw-user')) return;
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem('tw-user', JSON.stringify({ id: 'u1', name: 'Test Customer', role }));
+  }, role);
+
+test('ready designs: filter the gallery, open one in the studio, and the order says which design it came from', async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto('/designs');
+  await expect(page.locator('.dcard')).toHaveCount(2);
+  await expect(page.locator('.dcard').first()).toContainText('Ordered 12 times');
+  await page.getByRole('button', { name: 'Team', exact: true }).click();
+  await expect(page.locator('.dcard')).toHaveCount(1);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page
+    .locator('.dcard', { hasText: 'Eid smile' })
+    .getByRole('link', { name: 'Use this design' })
+    .click();
+  await expect(page).toHaveURL(/\/design\/p-tee$/);
+  await expect(page.locator('.layer')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Continue to delivery' }).click();
+  await page.getByLabel('Mobile number').fill('03001234567');
+  await page.getByLabel('Delivery address').fill('1 Test Street, Karachi');
+  await page.getByRole('button', { name: 'Place order' }).click();
+  await expect(page.getByText('Your order is in')).toBeVisible();
+  const order = await (await page.request.get('http://localhost:4010/__last-order')).json();
+  expect(order.designId).toBe('d-eid');
+});
+
+test('save a design to My designs and send it for approval; the admin approves it', async ({
+  page,
+}) => {
+  const name = 'My smile ' + Date.now(); // the test server keeps designs between runs
+  await logIn(page);
+  await page.goto('/design/p-tee');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
+  await page.getByRole('button', { name: 'Save design' }).click();
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('dialog').getByRole('button', { name: 'Save design' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  await page.getByLabel('Category').selectOption('Cute');
+  await page.getByRole('button', { name: 'Send for approval' }).click();
+  await expect(page.getByText('Waiting for approval')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to designing' }).click();
+  // saving again updates the same design
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+
+  await page.goto('/designs?tab=mine');
+  await expect(page.locator('.dcard', { hasText: name })).toContainText('Waiting for approval');
+  await expect(page.getByRole('heading', { name: 'Past orders' })).toBeVisible();
+  await expect(page.locator('.olist li')).toHaveCount(2);
+
+  // an admin approves it, and it shows in the gallery
+  await page.evaluate(() =>
+    localStorage.setItem('tw-user', JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' }))
+  );
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Designs' }).click();
+  await page.locator('.dcard', { hasText: name }).getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.locator('.dcard', { hasText: name })).toHaveCount(0);
+  await page.goto('/designs');
+  await expect(page.locator('.dcard', { hasText: name })).toBeVisible();
+});
+
+test('a past order opens as an editable copy', async ({ page }) => {
+  await logIn(page);
+  await page.goto('/designs?tab=mine');
+  await page.locator('.olist li').first().getByRole('button', { name: 'Edit a copy' }).click();
+  await expect(page).toHaveURL(/\/design\/[\w-]+$/);
+  await expect(page.locator('.layer')).toHaveCount(1);
+});

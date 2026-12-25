@@ -84,4 +84,23 @@ export async function buildMockup({ name, pid, sleeve, color, designs, photos })
   return c;
 }
 
+/** A small picture of a design for the gallery: its front (or back) on the product photo, as a JPEG data URL. */
+export async function previewImage({ pid, sleeve, color, designs, photos }) {
+  const side = designs.front.length ? 'front' : designs.back.length ? 'back' : null;
+  if (!side) return null;
+  const args = { pid, sleeve, color, layers: designs[side] },
+    full =
+      (await photoMockup({ ...args, photo: photos[side] }).catch(() => null)) ||
+      (await flatSide(args)),
+    w = 640,
+    c = document.createElement('canvas');
+  c.width = w;
+  c.height = Math.round((full.height * w) / full.width);
+  const g = c.getContext('2d');
+  g.fillStyle = '#eef0f5';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(full, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
 export const toBlob = (c) => new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));

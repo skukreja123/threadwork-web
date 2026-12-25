@@ -5,6 +5,7 @@ import ProductionSheet from './ProductionSheet';
 import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoStage';
 import { api, imgSrc } from './api';
 import { SLEEVE_NAMES } from './shapes';
+import { CATEGORIES } from './designs';
 import { useAuth } from './auth';
 import AdminOverview, { StatusPill } from './AdminOverview';
 import { STATUS_INFO, STATUS_ORDER, rs } from './adminStats';
@@ -607,6 +608,135 @@ function Users({ me }) {
     </div>
   );
 }
+/**
+ * Designs in the gallery: customers' designs waiting for approval, and everything published.
+ * To add one of your own, design it in the studio, Save design, then Publish to the gallery.
+ */
+const REVIEW_TABS = [
+  ['pending', 'Waiting for approval'],
+  ['published', 'In the gallery'],
+  ['rejected', 'Not approved'],
+];
+function DesignsReview() {
+  const [status, setStatus] = useState('pending'),
+    [list, setList] = useState(null),
+    [err, setErr] = useState(''),
+    [busy, setBusy] = useState('');
+  const load = () => {
+    setList(null);
+    api.admin
+      .designs(status)
+      .then(setList)
+      .catch((e) => setErr(e.message));
+  };
+  useEffect(load, [status]);
+  const act = async (id, patch) => {
+    setBusy(id);
+    setErr('');
+    try {
+      await api.admin.review(id, patch);
+      load();
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy('');
+  };
+  return (
+    <>
+      <div className="filters" role="group" aria-label="Show designs">
+        {REVIEW_TABS.map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            className={status === k ? 'on' : ''}
+            aria-pressed={status === k}
+            onClick={() => setStatus(k)}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <p className="mu">
+        To add a ready design of your own, design it in the studio, choose Save design, then Publish
+        to the gallery.
+      </p>
+      {err && <p className="err">{err}</p>}
+      {!list && !err && <p className="mu">Loading designs…</p>}
+      {list && !list.length && (
+        <div className="apanel empty">
+          <p className="mu">
+            {status === 'pending'
+              ? 'Nothing waiting. New requests from customers show here.'
+              : 'None here.'}
+          </p>
+        </div>
+      )}
+      {list && list.length > 0 && (
+        <div className="dgrid">
+          {list.map((d) => (
+            <article key={d.id} className="dcard">
+              <div className="dprev">
+                {d.preview_url && <img src={imgSrc(d.preview_url)} alt={d.name} loading="lazy" />}
+                {d.official && <span className="dbadge">SKThread design</span>}
+              </div>
+              <div className="dbody">
+                <h3>{d.name}</h3>
+                <p className="mu">
+                  {d.product_name}, {d.uses} order{d.uses === 1 ? '' : 's'}
+                </p>
+                <label className="dcat">
+                  <span className="sr">Category of {d.name}</span>
+                  <select
+                    value={d.category || 'Other'}
+                    disabled={busy === d.id}
+                    onChange={(e) => act(d.id, { category: e.target.value })}
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="dacts">
+                  {d.status !== 'published' && (
+                    <button
+                      className="btn sm"
+                      disabled={busy === d.id}
+                      onClick={() => act(d.id, { status: 'published' })}
+                    >
+                      Approve
+                    </button>
+                  )}
+                  {d.status === 'pending' && (
+                    <button
+                      className="textbtn danger"
+                      disabled={busy === d.id}
+                      onClick={() => act(d.id, { status: 'rejected' })}
+                    >
+                      Don’t approve
+                    </button>
+                  )}
+                  {d.status === 'published' && (
+                    <button
+                      className="textbtn danger"
+                      disabled={busy === d.id}
+                      onClick={() => act(d.id, { status: 'rejected' })}
+                    >
+                      Take out of the gallery
+                    </button>
+                  )}
+                  <Link className="textbtn" to={`/design/${d.product_id}?design=${d.id}`}>
+                    Open in the studio
+                  </Link>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Messages() {
   const [m, e] = useLoad(api.admin.messages);
   if (e) return <p className="err">{e}</p>;
@@ -649,6 +779,7 @@ const TABS = [
   ['overview', 'Overview'],
   ['orders', 'Orders'],
   ['products', 'Products', true],
+  ['designs', 'Designs', true],
   ['users', 'Customers and staff', true],
   ['messages', 'Messages', true],
 ];
@@ -704,6 +835,14 @@ function Portal({ user }) {
               <h2>Products</h2>
             </header>
             <Products />
+          </>
+        )}
+        {tab === 'designs' && (
+          <>
+            <header className="atop">
+              <h2>Designs</h2>
+            </header>
+            <DesignsReview />
           </>
         )}
         {tab === 'users' && (

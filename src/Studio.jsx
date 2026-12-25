@@ -19,7 +19,7 @@ import {
 import DesignPicker from './DesignPicker';
 import Checkout from './Checkout';
 import SaveDesign from './SaveDesign';
-import { dataFromLayers, layersFromData, layersFromOrder } from './designs';
+import { dataFromLayers, layersFromData, layersFromOrder } from './savedDesigns';
 import TextPanel from './TextPanel';
 import { buildMockup, previewImage, toBlob } from './mockup';
 import { api, imgSrc, ownPath } from './api';

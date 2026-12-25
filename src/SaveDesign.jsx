@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api';
-import { CATEGORIES, DESIGN_STATUS } from './designs';
+import { CATEGORIES, DESIGN_STATUS } from './savedDesigns';
 
 /*
   Saves the studio's design to the customer's account (My designs), then offers to share it in the gallery of

@@ -4,7 +4,7 @@ import Home from './Home';
 import Logo from './Logo';
 import AuthPage from './AuthPage';
 import About from './About';
-import Designs from './Designs';
+import Designs from './Designs.jsx';
 import Footer from './Footer';
 import { useAuth } from './auth';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them

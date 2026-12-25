@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
-import { CATEGORIES, DESIGN_STATUS } from './designs';
+import { CATEGORIES, DESIGN_STATUS } from './savedDesigns';
 
 /*
   Designs: two tabs.

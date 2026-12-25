@@ -76,6 +76,7 @@ export const api = {
     remove: (id) => call('/designs/' + id, 'DELETE'),
     publish: (id, category) => call('/designs/' + id + '/publish', 'POST', { category }),
     unpublish: (id) => call('/designs/' + id + '/unpublish', 'POST'),
+    shareLink: (id) => call('/designs/' + id + '/share-link', 'POST'),
   },
   admin: {
     upload,

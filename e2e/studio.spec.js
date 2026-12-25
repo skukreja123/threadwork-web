@@ -694,3 +694,39 @@ test('homepage Snap it, Tap it, Wear it: a photo chosen there opens in the studi
   await expect(page.locator('.picker')).toBeVisible();
   await expect(page.locator('.picker').getByRole('note')).toHaveCount(0);
 });
+
+test('link previews: the site has its picture and title for WhatsApp and Instagram; a saved design gets a link to send', async ({
+  page,
+  request,
+}) => {
+  // the page itself carries the preview tags, with full addresses
+  const html = await (await request.get('/')).text();
+  expect(html).toMatch(/<meta property="og:image" content="https:\/\/[^"]+\/og\.jpg"/);
+  expect(html).toContain('<meta property="og:title" content="Naqsh – Put your picture on a shirt"');
+  expect((await request.get('/og.jpg')).headers()['content-type']).toContain('image/jpeg');
+
+  await logIn(page);
+  await page.goto('/design/p-tee');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
+  await page.getByRole('button', { name: 'Save design' }).click();
+  await page.getByLabel('Name').fill('Link ' + Date.now());
+  await page.getByRole('dialog').getByRole('button', { name: 'Save design' }).click();
+  await expect(page.getByRole('heading', { name: 'Send it to friends' })).toBeVisible();
+  await page.getByRole('button', { name: 'Share a link' }).click();
+  const link = await page.getByLabel('Link to your design').inputValue();
+  expect(link).toMatch(/\/s\/[\w-]+$/);
+  await expect(page.getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute(
+    'href',
+    new RegExp(
+      '^https://wa\\.me/\\?text=.*' +
+        encodeURIComponent(link).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    )
+  );
+  // a link whose preview page couldn't read the design in time opens it here, once the server answers
+  const id = link.split('/s/')[1];
+  await page.goto('/open/' + id);
+  await expect(page).toHaveURL(new RegExp('/design/p-tee\\?design=' + id));
+});

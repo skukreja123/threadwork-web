@@ -326,3 +326,31 @@
   align-items: center;
   font-size: 0.92rem;
 }
+/* Save design: the link to send friends */
+.sd-link {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.sd-link h3 {
+  margin: 0 0 4px;
+}
+.sd-link .row {
+  flex-wrap: wrap;
+}
+.sd-url {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+.sd-url input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.sd-url span {
+  color: var(--success);
+  font-weight: 600;
+}

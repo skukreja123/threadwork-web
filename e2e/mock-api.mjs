@@ -358,7 +358,9 @@ http
       (async () => {
         const u = new URL(q.url, 'http://x'),
           path = u.pathname,
-          m = /^\/api\/(?:admin\/)?designs\/([\w-]+)(?:\/(publish|unpublish))?$/.exec(path),
+          m = /^\/api\/(?:admin\/)?designs\/([\w-]+)(?:\/(publish|unpublish|share-link))?$/.exec(
+            path
+          ),
           send = (v, code = 200) => {
             r.statusCode = code;
             r.end(JSON.stringify(v));
@@ -417,6 +419,10 @@ http
         if (m[2] === 'publish') {
           d.category = (await readBody(q)).category;
           d.status = 'pending';
+          return send(view(d));
+        }
+        if (m[2] === 'share-link') {
+          d.shared = true;
           return send(view(d));
         }
         if (m[2] === 'unpublish') {

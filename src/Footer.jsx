@@ -36,7 +36,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="foot-bottom">
-          <span>© {new Date().getFullYear()} SKThread</span>
+          <span>© {new Date().getFullYear()} Naqsh</span>
           <span>Custom apparel, designed your way.</span>
         </div>
       </div>

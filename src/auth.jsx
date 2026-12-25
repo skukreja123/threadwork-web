@@ -208,7 +208,7 @@ export function AuthForm({ mode, onModeChange, onDone }) {
         {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
       </button>
       <p className="switch">
-        {signup ? 'Already have an account?' : 'New to SKThread?'}{' '}
+        {signup ? 'Already have an account?' : 'New to Naqsh?'}{' '}
         <button
           type="button"
           className="link"

@@ -111,7 +111,7 @@ export default function SaveDesign({ user, origin, defaultName, build, onSaved, 
                 </h3>
                 <p className="mu">
                   {shop
-                    ? 'It shows in Ready designs straight away, marked as an SKThread design.'
+                    ? 'It shows in Ready designs straight away, marked as a Naqsh design.'
                     : 'Other customers can start from it. We look at every design before it shows.'}{' '}
                   Only share designs you made or have permission to use.
                 </p>

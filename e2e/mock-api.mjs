@@ -65,6 +65,18 @@ http
     if (q.method === 'OPTIONS') return r.end();
     r.setHeader('Content-Type', 'application/json');
     if (q.url === '/api/products') return r.end(JSON.stringify(products));
+    if (q.url === '/api/auth/google' && q.method === 'POST') {
+      let body = '';
+      q.on('data', (c) => (body += c));
+      q.on('end', () => {
+        if (JSON.parse(body).credential !== 'google-test-credential') {
+          r.statusCode = 401;
+          return r.end(JSON.stringify({ error: 'Google sign-in didn’t go through. Please try again.' }));
+        }
+        r.end(JSON.stringify({ token: 'test-token', user: { id: 'g1', name: 'Google Customer', email: 'g@example.com', role: 'customer', plan: 'free' } }));
+      });
+      return;
+    }
     if (q.url === '/api/admin/orders') return r.end(JSON.stringify(adminOrders));
     if (q.url === '/api/admin/products') return r.end(JSON.stringify(products));
     if (q.url === '/api/admin/users') return r.end(JSON.stringify([{ id: 'u1', name: 'Test Admin', email: 'admin@example.com', role: 'admin', plan: 'free' }]));

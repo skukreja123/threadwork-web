@@ -23,7 +23,8 @@ export default defineConfig({
     {
       command: 'npm run build && npx vite preview --port 4173 --strictPort',
       url: 'http://localhost:4173',
-      env: { VITE_API_URL: API },
+      // a made-up client ID: the tests stand in for Google's script, so nothing reaches Google
+      env: { VITE_API_URL: API, VITE_GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com' },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

@@ -3,6 +3,7 @@ import Flat from './Flat';
 import { imgSrc } from './api';
 import { COLOR_NAMES, SLEEVE_NAMES } from './shapes';
 import { PRINT_DPI, download, loadImg, placement, printFile } from './printSheet';
+import { embroideryCheck } from './embroideryCheck';
 
 /** Orders from before the layers change stored positions from 0 to 1. */
 const asUnits = (d) => {
@@ -46,6 +47,25 @@ export default function ProductionSheet({ order: x, onClose }) {
     };
   }, [onClose]);
   const ready = x.designs.every((d) => imgs[imgSrc(d.image_url)] !== undefined);
+  // the same embroidery check customers see, so the workshop knows what to look at before digitising
+  const [checks, setChecks] = useState({});
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const out = {};
+      for (const d of x.designs)
+        if (d.method === 'embroidery') out[d.id] = (await embroideryCheck(imgSrc(d.image_url), d.size)).issues;
+      if (live) setChecks(out);
+    })();
+    return () => (live = false);
+  }, [x]);
+  const SHORT = {
+    photo: 'looks like a photo',
+    colours: 'many colours',
+    thin: 'lines under 1 mm',
+    small: 'very small for its detail',
+    text: 'small letters',
+  };
 
   return (
     <div className="sheet-back">
@@ -111,7 +131,14 @@ export default function ProductionSheet({ order: x, onClose }) {
                               <img src={l.src} alt={'Picture ' + (i + 1)} />
                             </a>
                           </td>
-                          <td>{l.mode === 'embroidery' ? 'Embroidery' : 'Print'}</td>
+                          <td>
+                            {l.mode === 'embroidery' ? 'Embroidery' : 'Print'}
+                            {checks[l.id]?.length > 0 && (
+                              <p className="sheet-check">
+                                Check before digitising: {checks[l.id].map((c) => SHORT[c.k]).join(', ')}
+                              </p>
+                            )}
+                          </td>
                           <td>{m ? `${m.w} × ${m.h}` : '…'}</td>
                           <td>{m ? `${m.down} cm` : '…'}</td>
                           <td>

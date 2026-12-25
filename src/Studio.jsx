@@ -19,6 +19,7 @@ import {
 import DesignPicker from './DesignPicker';
 import Checkout from './Checkout';
 import SaveDesign from './SaveDesign';
+import { embroideryCheck } from './embroideryCheck';
 import { dataFromLayers, layersFromData, layersFromOrder } from './savedDesigns';
 import TextPanel from './TextPanel';
 import { buildMockup, previewImage, toBlob } from './mockup';
@@ -78,6 +79,32 @@ function usePixels(src) {
     im.src = src;
   }, [src]);
   return px && px.src === src ? px : null;
+}
+
+/** The embroidery check for the selected picture, a moment after its picture, size or text stops changing. */
+function useEmbroideryCheck(layer) {
+  const [res, setRes] = useState(null),
+    on = layer && layer.mode === 'embroidery',
+    key = on ? [layer.src, layer.size, layer.text?.value || ''].join('|') : '';
+  useEffect(() => {
+    setRes(null);
+    if (!on) return;
+    let live = true;
+    const t = setTimeout(
+      () =>
+        embroideryCheck(
+          layer.src,
+          layer.size,
+          layer.kind === 'text' ? layer.text?.value : null
+        ).then((r) => live && setRes({ key, ...r })),
+      250
+    );
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return res && res.key === key ? res : null;
 }
 
 /** Small line icons for the ways of adding a picture. */
@@ -264,7 +291,8 @@ function Inner({ p, user, openLogin }) {
 
   const [pick, setPick] = useState(null), // a photo of a garment to take a design from
     [source, setSource] = useState(null); // the open way of adding: 'text' or 'ai'
-  const pixels = usePixels(cur?.src);
+  const pixels = usePixels(cur?.src),
+    embCheck = useEmbroideryCheck(cur);
   /** Changes one layer (the edited one unless named). */
   const edit = (side, id, patch) =>
     setDesigns((d) => ({
@@ -949,6 +977,48 @@ function Inner({ p, user, openLogin }) {
                         <span>Raised thread, +Rs. 400</span>
                       </button>
                     </div>
+                    {cur.mode === 'embroidery' && embCheck && (
+                      <div
+                        className={'quality embcheck ' + (embCheck.issues.length ? 'soft' : 'good')}
+                        role="status"
+                      >
+                        {!embCheck.issues.length ? (
+                          <p>Good for embroidery at this size.</p>
+                        ) : (
+                          <>
+                            <ul>
+                              {embCheck.issues.map((i) => (
+                                <li key={i.k}>{i.msg}</li>
+                              ))}
+                            </ul>
+                            <div className="embfix">
+                              {(() => {
+                                const cm = Math.max(0, ...embCheck.issues.map((i) => i.cm || 0));
+                                return (
+                                  cm > Math.round(cur.size * CM_PER_UNIT) && (
+                                    <button
+                                      className="textbtn"
+                                      onClick={() =>
+                                        act({ size: Math.min(200, Math.ceil(cm / CM_PER_UNIT)) })
+                                      }
+                                    >
+                                      Make it {cm} cm
+                                    </button>
+                                  )
+                                );
+                              })()}
+                              <button className="textbtn" onClick={() => act({ mode: 'print' })}>
+                                Use print instead
+                              </button>
+                            </div>
+                            <p className="hint small">
+                              You can still order it embroidered; the workshop checks it before
+                              stitching.
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    )}
 
                     <div className="editor-actions">
                       {cur.kind !== 'text' && (

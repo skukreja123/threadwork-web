@@ -3756,3 +3756,42 @@ html:has(.studio) {
 .picker h2::before {
   display: none;
 }
+/* the embroidery check under the finish buttons */
+.embcheck p {
+  margin: 0;
+}
+.embcheck ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.embcheck .embfix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 4px;
+}
+.embcheck .embfix .textbtn {
+  display: inline;
+  margin: 0;
+}
+.embcheck .hint {
+  margin: 4px 0 0;
+  color: inherit;
+  opacity: 0.85;
+}
+/* production sheet: what to look at before digitising */
+.sheet-check {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fff6d9;
+  color: #6b5300;
+  font-size: 0.85rem;
+}
+@media print {
+  .sheet-check {
+    border: 1px solid #6b5300;
+  }
+}

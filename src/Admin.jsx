@@ -5,7 +5,7 @@ import ProductionSheet from './ProductionSheet';
 import PhotoStage, { PhotoFitter, colourPhoto, withColourPhoto } from './PhotoStage';
 import { api, imgSrc } from './api';
 import { SLEEVE_NAMES } from './shapes';
-import { CATEGORIES } from './designs';
+import { CATEGORIES } from './savedDesigns';
 import { useAuth } from './auth';
 import AdminOverview, { StatusPill } from './AdminOverview';
 import { STATUS_INFO, STATUS_ORDER, rs } from './adminStats';

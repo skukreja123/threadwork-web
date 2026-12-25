@@ -363,3 +363,13 @@ test('a past order opens as an editable copy', async ({ page }) => {
   await expect(page).toHaveURL(/\/design\/[\w-]+$/);
   await expect(page.locator('.layer')).toHaveCount(1);
 });
+
+test('no two source files differ only in upper and lower case (Windows treats them as one file)', async () => {
+  const fs = await import('node:fs');
+  const seen = {};
+  for (const f of fs.readdirSync(path.join(here, '..', 'src'))) {
+    const k = f.replace(/\.[^.]+$/, '').toLowerCase();
+    expect(seen[k], `${f} and ${seen[k]} clash on Windows`).toBeUndefined();
+    seen[k] = f;
+  }
+});

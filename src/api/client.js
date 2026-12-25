@@ -1,4 +1,5 @@
-const ORIGIN = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+// the API's address, e.g. https://naqsh-api.onrender.com (a slash at the end is ignored)
+const ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
 const BASE = ORIGIN + '/api';
 // pictures on the API server come as /uploads/...; full addresses and in-browser pictures (data:, blob:) are used as they are
 export const imgSrc = (u) => (u ? (/^(https?:|data:|blob:)/.test(u) ? u : ORIGIN + u) : null);

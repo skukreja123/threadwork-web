@@ -260,3 +260,27 @@ test('the ribbed crop tank is sleeveless only, with its spots on the short body'
   await expect(page.getByRole('button', { name: 'Center chest', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Left sleeve', exact: true })).toHaveCount(0);
 });
+
+test("sign in with Google: Google's button, the server checks the credential, the customer is logged in", async ({
+  page,
+}) => {
+  // stands in for Google's script: a button that hands back a credential, as Google's does
+  await page.route('https://accounts.google.com/gsi/client', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.google = { accounts: { id: {
+        initialize(o) { window.__gcb = o.callback; window.__gid = o.client_id; },
+        renderButton(el) { const b = document.createElement('button'); b.type = 'button';
+          b.textContent = 'Continue with Google (test)'; b.onclick = () => window.__gcb({ credential: 'google-test-credential' });
+          el.appendChild(b); },
+      } } };`,
+    })
+  );
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Continue with Google (test)' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await page.evaluate(() => window.__gid)).toBe('test-client.apps.googleusercontent.com');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tw-user')).name)).toBe(
+    'Google Customer'
+  );
+});

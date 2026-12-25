@@ -3462,3 +3462,27 @@ html:has(.studio) {
     font-size: 1.7rem;
   }
 }
+
+/* Sign in with Google: Google's own button, then a rule before the email form */
+.gsign {
+  margin: 4px 0 6px;
+}
+.gbtn {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+}
+.gsign .or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 4px;
+  color: var(--stone);
+  font-size: 0.88rem;
+}
+.gsign .or::before,
+.gsign .or::after {
+  content: '';
+  flex: 1;
+  border-top: 1.5px dashed var(--seam);
+}

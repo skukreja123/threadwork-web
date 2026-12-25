@@ -44,6 +44,7 @@ const keep = (r) => {
 };
 export const api = {
   login: (email, password) => call('/auth/login', 'POST', { email, password }).then(keep),
+  google: (credential) => call('/auth/google', 'POST', { credential }).then(keep),
   signup: (name, email, password) =>
     call('/auth/signup', 'POST', { name, email, password }).then(keep),
   logout() {

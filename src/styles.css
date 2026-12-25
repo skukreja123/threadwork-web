@@ -3585,6 +3585,8 @@ html:has(.studio) {
   background: var(--paper);
 }
 .dprev img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -4108,5 +4110,208 @@ html:has(.studio) {
 @media (prefers-reduced-motion: no-preference) {
   html:has(.how) {
     scroll-behavior: smooth;
+  }
+}
+
+/* ---------- home: top designs, a row that scrolls sideways ----------
+ * The scroll bar is drawn as the tape measure that runs along the page, chalk yellow with tick marks.
+ */
+.tops-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.tops-head .sub {
+  margin-top: 6px;
+}
+.tops-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tops-nav button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+  color: var(--indigo);
+}
+.tops-nav button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--indigo);
+}
+.tops-nav button:disabled {
+  opacity: 0.4;
+}
+.tops-nav svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tops-nav .textbtn {
+  margin-left: 8px;
+  font-weight: 600;
+}
+.tops-row {
+  list-style: none;
+  margin: 0;
+  padding: 4px 2px 14px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(220px, 260px);
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 2px;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  /* the browser's own bar is hidden: the tape measure under the row does its job */
+  scrollbar-width: none;
+}
+.tops-row::-webkit-scrollbar {
+  display: none;
+}
+/* the tape measure: tick marks every few millimetres, the visible part in chalk yellow */
+.tops-tape {
+  position: relative;
+  height: 18px;
+  margin: 2px 2px 0;
+  border-radius: 9px;
+  background:
+    repeating-linear-gradient(90deg, rgba(30, 32, 41, 0.32) 0 1px, transparent 1px 8px) 0 0 / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, rgba(30, 32, 41, 0.45) 0 1.5px, transparent 1.5px 40px) 0 0 / 100% 10px no-repeat,
+    var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+  cursor: pointer;
+  touch-action: none;
+}
+.tops-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 36px;
+  border-radius: 7px;
+  background:
+    repeating-linear-gradient(90deg, rgba(30, 32, 41, 0.5) 0 1px, transparent 1px 8px) 0 0 / 100% 5px no-repeat,
+    var(--chalk);
+  box-shadow: inset 0 0 0 1.5px var(--chalk-deep);
+  cursor: grab;
+}
+.tops-tape:active .tops-thumb {
+  cursor: grabbing;
+}
+.tops-tape:focus-visible {
+  outline: 3px solid var(--chalk-deep);
+  outline-offset: 3px;
+}
+.tops-row:focus-visible {
+  outline: 3px solid var(--chalk-deep);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.tcard {
+  scroll-snap-align: start;
+}
+.tlink {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+  color: var(--graphite);
+  text-decoration: none;
+}
+.tlink:hover {
+  box-shadow: inset 0 0 0 2px var(--indigo);
+}
+.tlink:focus-visible {
+  outline: 3px solid var(--chalk-deep);
+  outline-offset: 2px;
+}
+.tprev {
+  position: relative;
+  flex: none;
+  aspect-ratio: 4 / 5;
+  background: var(--paper);
+}
+.tprev img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.trank {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--chalk);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.tbody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px 14px;
+}
+.tbody .tuse {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.tbody h3 {
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+.tbody .mu {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.tuse {
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--indigo);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .tops-row {
+    grid-auto-columns: 72%;
+  }
+  .tops-nav button {
+    display: none;
+  }
+  .tops-nav .textbtn {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tops-row {
+    scroll-behavior: auto;
+  }
+}
+@media (pointer: coarse) {
+  .tops-tape {
+    height: 22px;
   }
 }

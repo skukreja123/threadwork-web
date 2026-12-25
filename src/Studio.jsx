@@ -18,9 +18,11 @@ import {
 } from './shapes';
 import DesignPicker from './DesignPicker';
 import Checkout from './Checkout';
+import SaveDesign from './SaveDesign';
+import { dataFromLayers, layersFromData, layersFromOrder } from './designs';
 import TextPanel from './TextPanel';
-import { buildMockup, toBlob } from './mockup';
-import { api, imgSrc } from './api';
+import { buildMockup, previewImage, toBlob } from './mockup';
+import { api, imgSrc, ownPath } from './api';
 import { useAuth } from './auth';
 import { clearDraft, loadDraft, saveDraft } from './draft';
 import { useHistory } from './history';
@@ -147,9 +149,66 @@ function Inner({ p, user, openLogin }) {
 
   // the work in progress is kept in the browser: a refresh or a closed tab brings it back
   const draftKey = 'studio:' + p.id,
-    [restored, setRestored] = useState(null); // null while looking, then true if a draft came back
+    [restored, setRestored] = useState(null), // null while looking, then true if a draft came back
+    // the saved design or ready design this started from: { id, name, mine, status, category }
+    [origin, setOrigin] = useState(null),
+    [saveOpen, setSaveOpen] = useState(false);
   useEffect(() => {
     let live = true;
+    // opened from Designs: a saved or ready design (?design=…) or a past order (?order=…) replaces the draft
+    const fromDesign = params.get('design'),
+      fromOrder = params.get('order');
+    if (fromDesign || fromOrder) {
+      (async () => {
+        try {
+          let ds, look;
+          if (fromDesign) {
+            const d = await api.designs.get(fromDesign);
+            ds = layersFromData(d.data);
+            look = d;
+            setOrigin({
+              id: d.id,
+              name: d.name,
+              mine: d.mine,
+              status: d.status,
+              category: d.category,
+            });
+          } else {
+            const o = (await api.myOrders()).find((x) => x.id === fromOrder);
+            if (!o) throw new Error('That order could not be found.');
+            ds = layersFromOrder(o);
+            look = o;
+            setOrigin(null);
+            // the same sizes as that order: "M" (all in one size) or "S:2, M:3"
+            const sizes = o.size.includes(':')
+              ? Object.fromEntries(
+                  o.size
+                    .split(',')
+                    .map((t) => t.trim().split(':'))
+                    .filter(([, n]) => +n > 0)
+                    .map(([k, n]) => [k, +n])
+                )
+              : { [o.size]: o.qty };
+            setF((x) => ({ ...x, sizes }));
+          }
+          if (!live) return;
+          if (COLORS.includes(look.color)) setColor(look.color);
+          if (look.sleeve) setSleeve(look.sleeve);
+          hist.reset(ds);
+          setRestored(true);
+          const next = new URLSearchParams(params);
+          next.delete('design');
+          next.delete('order');
+          setParams(next, { replace: true });
+        } catch (x) {
+          if (live) {
+            setMsg(x.message);
+            setRestored(false);
+          }
+        }
+      })();
+      return () => (live = false);
+    }
     loadDraft(draftKey).then((d) => {
       if (!live) return;
       const ds = d && (d.v === 1 || d.v === 2) && asLayers(d.designs);
@@ -158,6 +217,7 @@ function Inner({ p, user, openLogin }) {
         if (d.sleeve) setSleeve(d.sleeve);
         hist.reset(ds);
         setGallery(d.gallery || []);
+        setOrigin(d.origin || null);
         setF((x) => ({
           ...x,
           sizes: d.sizes || (d.size ? { [d.size]: d.qty || 1 } : x.sizes), // older drafts kept one size
@@ -171,14 +231,15 @@ function Inner({ p, user, openLogin }) {
     if (restored === null || done) return; // don't overwrite a draft before it has been read, or after the order
     const t = setTimeout(() => {
       if (designs.front.length || designs.back.length)
-        saveDraft(draftKey, { v: 2, color, sleeve, designs, gallery, sizes: f.sizes });
+        saveDraft(draftKey, { v: 2, color, sleeve, designs, gallery, sizes: f.sizes, origin });
       else clearDraft(draftKey);
     }, 500);
     return () => clearTimeout(t);
-  }, [restored, done, draftKey, color, sleeve, designs, gallery, f.sizes]);
+  }, [restored, done, draftKey, color, sleeve, designs, gallery, f.sizes, origin]);
   const startOver = () => {
     hist.reset(EMPTY);
     setGallery([]);
+    setOrigin(null);
     setRestored(false);
     clearDraft(draftKey);
   };
@@ -362,7 +423,7 @@ function Inner({ p, user, openLogin }) {
             x: d.x,
             y: d.y,
             size: d.size,
-            imageUrl: d.src,
+            imageUrl: ownPath(d.src),
             photoX: pp ? pp.px : null,
             photoY: pp ? pp.py : null,
           });
@@ -376,6 +437,8 @@ function Inner({ p, user, openLogin }) {
         qty,
         customer: { name: f.name, phone: f.phone, address: f.address, note: f.note },
         designs: ds,
+        // counted as an order from that ready design, so the gallery can show the most ordered first
+        designId: origin && origin.status === 'published' ? origin.id : null,
       });
       clearDraft(draftKey);
       setDone(placed);
@@ -442,6 +505,20 @@ function Inner({ p, user, openLogin }) {
       />
     );
   }
+  // what a saved design keeps, with a small picture of it for the gallery and My designs
+  const buildSave = async () => ({
+    productId: p.id,
+    color,
+    sleeve: sl,
+    data: dataFromLayers(designs),
+    preview: await previewImage({
+      pid,
+      sleeve: sl,
+      color,
+      designs,
+      photos: { front: p.imageUrl, back: p.backImageUrl },
+    }),
+  });
   const sideBtns = (
     <div className="seg" role="group" aria-label="Side of the garment">
       {['front', 'back'].map((s) => (
@@ -475,6 +552,9 @@ function Inner({ p, user, openLogin }) {
                   Share
                 </button>
               )}
+              <button onClick={() => (user ? setSaveOpen(true) : openLogin())} disabled={!has}>
+                {origin?.mine ? 'Save' : 'Save design'}
+              </button>
             </div>
             <div className="seg undo" role="group" aria-label="History">
               <button onClick={hist.undo} disabled={!hist.canUndo} title="Undo (Ctrl+Z)">
@@ -702,6 +782,24 @@ function Inner({ p, user, openLogin }) {
                       It takes a few seconds. The background is removed for you.
                     </p>
                   </div>
+                )}
+                {saveOpen && user && (
+                  <SaveDesign
+                    user={user}
+                    origin={origin}
+                    defaultName={p.name + ' design'}
+                    build={buildSave}
+                    onSaved={(d) =>
+                      setOrigin({
+                        id: d.id,
+                        name: d.name,
+                        mine: true,
+                        status: d.status,
+                        category: d.category,
+                      })
+                    }
+                    onClose={() => setSaveOpen(false)}
+                  />
                 )}
                 {pick && (
                   <DesignPicker

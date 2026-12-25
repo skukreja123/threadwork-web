@@ -4,6 +4,7 @@ import Home from './Home';
 import Logo from './Logo';
 import AuthPage from './AuthPage';
 import About from './About';
+import Designs from './Designs';
 import Footer from './Footer';
 import { useAuth } from './auth';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
@@ -27,9 +28,7 @@ function Header() {
   return (
     <header className="nav">
       <div className="wrap navin">
-        {!authPage && (
-          <Logo />
-        )}
+        {!authPage && <Logo />}
         <nav>
           {home &&
             ['collection', 'plans', 'contact'].map((s) => (
@@ -37,6 +36,9 @@ function Header() {
                 {s[0].toUpperCase() + s.slice(1)}
               </button>
             ))}
+          <Link to="/designs" className="lnk">
+            Designs
+          </Link>
           <Link to="/about" className="lnk">
             About
           </Link>
@@ -90,6 +92,7 @@ export default function App() {
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/about" element={<About />} />
+        <Route path="/designs" element={<Designs />} />
       </Routes>
       <Footer />
     </>

@@ -2,6 +2,9 @@ const ORIGIN = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 const BASE = ORIGIN + '/api';
 // pictures on the API server come as /uploads/...; full addresses and in-browser pictures (data:, blob:) are used as they are
 export const imgSrc = (u) => (u ? (/^(https?:|data:|blob:)/.test(u) ? u : ORIGIN + u) : null);
+/** The reverse: a picture already on our server goes back as its short /uploads/… path, which the server accepts. */
+export const ownPath = (u) =>
+  u && u.startsWith(ORIGIN + '/uploads/') ? u.slice(ORIGIN.length) : u;
 let token = localStorage.getItem('tw-token');
 export const getUser = () => {
   try {
@@ -56,10 +59,28 @@ export const api = {
   message: (b) => call('/messages', 'POST', b),
   ai: (prompt) => call('/ai/generate', 'POST', { prompt }),
   order: (b) => call('/orders', 'POST', b),
+  myOrders: () => call('/orders/mine'),
+  designs: {
+    gallery: (category, productId) => {
+      const q = new URLSearchParams();
+      if (category) q.set('category', category);
+      if (productId) q.set('productId', productId);
+      return call('/designs/gallery' + (q.toString() ? '?' + q : ''));
+    },
+    get: (id) => call('/designs/' + id),
+    mine: () => call('/designs/mine'),
+    create: (b) => call('/designs', 'POST', b),
+    update: (id, b) => call('/designs/' + id, 'PUT', b),
+    remove: (id) => call('/designs/' + id, 'DELETE'),
+    publish: (id, category) => call('/designs/' + id + '/publish', 'POST', { category }),
+    unpublish: (id) => call('/designs/' + id + '/unpublish', 'POST'),
+  },
   admin: {
     upload,
     orders: () => call('/admin/orders'),
     status: (id, s) => call('/admin/orders/' + id + '/status', 'PATCH', { status: s }),
+    designs: (status) => call('/admin/designs' + (status ? '?status=' + status : '')),
+    review: (id, b) => call('/admin/designs/' + id, 'PATCH', b),
     products: () => call('/admin/products'),
     addProduct: (b) => call('/admin/products', 'POST', b),
     saveProduct: (id, b) => call('/admin/products/' + id, 'PUT', b),

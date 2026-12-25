@@ -4,9 +4,11 @@ import { api } from '@/api/client';
 import { CATEGORIES, DESIGN_STATUS } from '@/lib/design/savedDesigns';
 
 /*
-  Saves the studio's design to the customer's account (My designs), then offers to share it in the gallery of
-  ready designs. A customer's design waits for an admin's approval; the shop's own staff publish straight away.
+  Saves the studio's design to the customer's account (My designs), then offers two ways to share it:
+  - a link to send friends (/s/<id>): WhatsApp, Instagram and the like show the design's picture with it;
+  - the gallery of ready designs: a customer's design waits for an admin's approval, staff publish straight away.
 */
+const linkTo = (id) => window.location.origin + '/s/' + id;
 export default function SaveDesign({ user, origin, defaultName, build, onSaved, onClose }) {
   const shop = ['admin', 'staff'].includes(user.role),
     canUpdate = !!origin?.mine,
@@ -15,7 +17,9 @@ export default function SaveDesign({ user, origin, defaultName, build, onSaved, 
     [busy, setBusy] = useState(''),
     [err, setErr] = useState(''),
     [saved, setSaved] = useState(null),
-    [category, setCategory] = useState(origin?.category || 'Other');
+    [category, setCategory] = useState(origin?.category || 'Other'),
+    [link, setLink] = useState(''),
+    [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose();
@@ -49,6 +53,31 @@ export default function SaveDesign({ user, origin, defaultName, build, onSaved, 
       setErr(x.message);
     }
     setBusy('');
+  };
+
+  /** Lets anyone with the link open this design, then shares the link (the phone's share sheet, or copies it). */
+  const sendLink = async () => {
+    setErr('');
+    try {
+      if (!link) {
+        await api.designs.shareLink(saved.id);
+        setLink(linkTo(saved.id));
+      }
+      const url = linkTo(saved.id),
+        text = 'Look what I made on Naqsh: ' + saved.name;
+      if (navigator.share) {
+        await navigator.share({ title: saved.name, text, url }).catch(() => {});
+      } else {
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopied(true);
+        } catch {
+          // copying blocked: the link shows below to copy by hand
+        }
+      }
+    } catch (x) {
+      setErr(x.message);
+    }
   };
 
   return (
@@ -98,6 +127,41 @@ export default function SaveDesign({ user, origin, defaultName, build, onSaved, 
             <p>
               <b>{saved.name}</b> is in <Link to="/designs?tab=mine">My designs</Link>.
             </p>
+            <section className="sd-link" aria-labelledby="link-h">
+              <h3 id="link-h">Send it to friends</h3>
+              <p className="mu">
+                A link that opens your design. On WhatsApp and Instagram it shows with its picture.
+              </p>
+              <div className="row">
+                <button className="btn" onClick={sendLink}>
+                  Share a link
+                </button>
+                {link && (
+                  <a
+                    className="btn ghost"
+                    href={
+                      'https://wa.me/?text=' +
+                      encodeURIComponent('Look what I made on Naqsh: ' + saved.name + ' ' + link)
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Send on WhatsApp
+                  </a>
+                )}
+              </div>
+              {link && (
+                <p className="sd-url">
+                  <input
+                    readOnly
+                    value={link}
+                    aria-label="Link to your design"
+                    onFocus={(e) => e.target.select()}
+                  />
+                  {copied && <span role="status">Copied</span>}
+                </p>
+              )}
+            </section>
             {saved.status === 'published' || saved.status === 'pending' ? (
               <p className="sd-status">
                 {DESIGN_STATUS[saved.status]}

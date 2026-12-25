@@ -3795,3 +3795,312 @@ html:has(.studio) {
     border: 1px solid #6b5300;
   }
 }
+.ostage {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--paper);
+  color: var(--graphite);
+  vertical-align: 2px;
+}
+.ostage.in_production {
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+.ostage.shipped {
+  background: #fff4cc;
+  color: #6b5300;
+}
+.ostage.delivered {
+  background: #dff1e6;
+  color: #1f6a3f;
+}
+.ostage.cancelled {
+  background: #f1f1f3;
+  color: var(--stone);
+}
+
+/* ---------- How it works ----------
+ * Seven numbered steps joined by a dashed seam down the left, like a stitch line on a pattern.
+ * Each step: what to do on the left, a real screenshot on a piece of the cutting mat on the right.
+ */
+.howmore {
+  margin: 18px 0 0;
+  font-weight: 600;
+}
+.how {
+  padding-bottom: 80px;
+}
+.how-hero {
+  padding-top: 40px;
+  padding-bottom: 18px;
+}
+.how-hero h1 {
+  font-size: clamp(3rem, 7vw, 5.4rem);
+  line-height: 0.95;
+  max-width: 14ch;
+}
+.how-hero .sub {
+  margin: 14px 0 0;
+  max-width: 56ch;
+}
+.how-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 26px;
+}
+.how-route a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 99px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+  color: var(--graphite);
+  font-weight: 500;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+.how-route a span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--indigo);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.how-route a:hover {
+  box-shadow: inset 0 0 0 1.5px var(--indigo);
+}
+.how-steps {
+  list-style: none;
+  position: relative;
+  margin: 22px auto 0;
+  padding-left: 76px;
+}
+/* the seam */
+.how-steps::before {
+  content: '';
+  position: absolute;
+  left: 27px;
+  top: 30px;
+  bottom: 60px;
+  border-left: 3px dashed var(--chalk-deep);
+}
+.how-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 28px 44px;
+  align-items: start;
+  padding: 34px 0 40px;
+  scroll-margin-top: 80px;
+}
+.how-step + .how-step {
+  border-top: 1.5px solid var(--seam);
+}
+.how-num {
+  position: absolute;
+  left: -76px;
+  top: 30px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--chalk);
+  color: var(--graphite);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.9rem;
+  box-shadow: 0 0 0 6px var(--paper);
+}
+.how-text h2 {
+  font-size: clamp(2rem, 3.4vw, 2.7rem);
+  line-height: 1;
+  margin-bottom: 10px;
+}
+.how-text > p {
+  margin: 0 0 12px;
+  font-size: 1.08rem;
+  line-height: 1.55;
+  max-width: 52ch;
+}
+.how-tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  max-width: 52ch;
+}
+.how-tips li {
+  position: relative;
+  padding-left: 26px;
+  line-height: 1.45;
+}
+.how-tips li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.45em;
+  width: 12px;
+  height: 7px;
+  border-left: 2.5px solid var(--indigo);
+  border-bottom: 2.5px solid var(--indigo);
+  transform: rotate(-45deg);
+}
+.how-note {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--indigo-soft);
+  max-width: 52ch;
+}
+.how-stages {
+  list-style: none;
+  margin: 4px 0 16px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.how-stages li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.how-stages li:last-child {
+  background: #dff1e6;
+  color: #1f6a3f;
+  box-shadow: none;
+}
+.how-stages li + li::before {
+  content: '';
+  width: 14px;
+  margin-left: -14px;
+  border-top: 2px dashed var(--chalk-deep);
+  position: relative;
+  left: -6px;
+}
+.how-pics {
+  display: grid;
+  gap: 14px;
+}
+.how-step.two .how-pics {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.how-shot {
+  margin: 0;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--mat);
+}
+.how-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.how-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 30px;
+}
+.how-end > div {
+  padding: 26px 28px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.how-end h2 {
+  font-size: 2rem;
+  margin-bottom: 12px;
+}
+.how-costs {
+  margin: 0 0 10px;
+}
+.how-costs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--seam);
+}
+.how-costs dt {
+  font-weight: 600;
+}
+.how-costs dd {
+  margin: 0;
+  color: var(--stone);
+  text-align: right;
+}
+.how-end .how-go {
+  background: var(--mat);
+  color: #fff;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.how-go .btn.ghost {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+}
+.how a:focus-visible {
+  outline: 3px solid var(--chalk-deep);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .how-step {
+    grid-template-columns: 1fr;
+  }
+  .how-end {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .how-steps {
+    padding-left: 58px;
+  }
+  .how-steps::before {
+    left: 27px;
+  }
+  .how-num {
+    left: -50px;
+    width: 40px;
+    height: 40px;
+    font-size: 1.35rem;
+  }
+  .how-step.two .how-pics {
+    grid-template-columns: 1fr;
+  }
+  .how-route {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.how) {
+    scroll-behavior: smooth;
+  }
+}

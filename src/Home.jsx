@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Flat from './Flat';
 import { api, imgSrc } from './api';
 import { useAuth } from './auth';
@@ -21,11 +21,11 @@ const SPOTS = [
 const STEPS = [
   [
     'Choose a piece',
-    'T-shirt, polo, drop-shoulder tee, hoodie or women’s top, in the colour you want.',
+    'T-shirt, polo, oversized tee, hoodie, women’s top or crop tank, in white or black.',
   ],
   [
     'Place your picture',
-    'Upload one or have AI draw it, then drag it to the chest, shoulder, sleeve or back.',
+    'Upload one, take it from a photo, type a name, have AI draw it, or start from a ready design.',
   ],
   [
     'Pick a finish and order',
@@ -178,15 +178,17 @@ export default function Home() {
               <button className="btn chalk lg" onClick={() => go('collection')}>
                 Start designing
               </button>
-              <button className="textbtn light" onClick={() => go('how')}>
+              <Link className="textbtn light" to="/how-it-works">
                 How it works
-              </button>
+              </Link>
             </div>
           </div>
           <div className="hero-stage">
             {/* three.js arrives after the page is on screen; until then, or without 3D, the flat drawing shows */}
             <Safe3D
-              fallback={<Flat pid="tee" color="#f2f1ec" design={designs.front} className="hero-flat" />}
+              fallback={
+                <Flat pid="tee" color="#f2f1ec" design={designs.front} className="hero-flat" />
+              }
               pid="tee"
               color="#f2f1ec"
               designs={designs}
@@ -248,6 +250,9 @@ export default function Home() {
             </li>
           ))}
         </ol>
+        <p className="howmore">
+          <Link to="/how-it-works">See every step, with pictures</Link>
+        </p>
       </section>
 
       <section className="wrap sec finishes">

@@ -10,6 +10,14 @@ import { CATEGORIES, DESIGN_STATUS } from './savedDesigns';
     one opens it in the studio on its product, ready to change the name or picture.
   - My designs: the customer's saved designs, and their past orders to edit a copy of or order again.
 */
+/** Where an order stands, in the customer's words (the admin's statuses: new, in production, shipped, delivered). */
+const ORDER_STAGE = {
+  new: 'Received',
+  in_production: 'Being made',
+  shipped: 'On its way',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
 const fmtDate = (t) =>
   new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -236,7 +244,12 @@ function Mine() {
                   ))}
                 </div>
                 <div className="oinfo">
-                  <b>{o.product_name}</b>
+                  <b>
+                    {o.product_name}{' '}
+                    <span className={'ostage ' + o.status}>
+                      {ORDER_STAGE[o.status] || o.status}
+                    </span>
+                  </b>
                   <span className="mu">
                     {o.code}, {fmtDate(o.created_at)}, {o.qty} piece{o.qty > 1 ? 's' : ''}
                   </span>

@@ -413,3 +413,25 @@ test('how it works: seven steps, each with its pictures, and a way to start', as
   await page.getByRole('link', { name: 'Browse ready designs' }).click();
   await expect(page).toHaveURL(/\/designs$/);
 });
+
+test('the home page shows top designs, most ordered first, and one opens in the studio', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const row = page.locator('#top-designs .tcard');
+  await expect(row.first()).toContainText('ordered 12 times');
+  await expect(row.first().locator('.trank')).toHaveText('1');
+  await row.first().getByText('Use this design').click();
+  await expect(page).toHaveURL(/\/design\/p-tee$/);
+  await expect(page.locator('.layer')).toHaveCount(1);
+});
+
+test('top designs on a phone: the tape-measure bar scrolls the row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const tape = page.locator('.tops-tape');
+  await tape.scrollIntoViewIfNeeded();
+  const box = await tape.boundingBox();
+  await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
+  await expect.poll(() => page.locator('.tops-row').evaluate((r) => r.scrollLeft > 0)).toBe(true);
+});

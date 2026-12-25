@@ -515,21 +515,61 @@ test('draw with AI: describe it, pick a style, the hoop stitches while it draws,
   await expect(box).toHaveValue('A cup of chai with steam rising');
 });
 
-test('popular picks: for her and for him, print or embroidery; a pick goes on as embroidery', async ({
+test('popular picks: topics, print or embroidery; a pick goes on as embroidery and follows the fabric colour', async ({
   page,
 }) => {
   await page.goto('/design/p-tee');
   const picks = page.locator('.picks');
-  await expect(picks.locator('.pick')).toHaveCount(6);
-  await picks.getByRole('button', { name: /Show all/ }).click();
-  await expect(picks.getByRole('button', { name: /Add Butterfly/ })).toBeVisible();
-  await picks.getByRole('tab', { name: 'For him' }).click();
-  await expect(picks.getByRole('button', { name: /Add Butterfly/ })).toHaveCount(0);
-  await expect(picks.getByRole('button', { name: /Add Wink/ })).toBeVisible(); // smileys show for him and for her
+  await expect(picks.getByRole('tab', { name: 'Smileys' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(picks.getByRole('tab')).toHaveText([
+    'Smileys',
+    'Cute',
+    'Flowers',
+    'Sporty',
+    'Outdoors',
+  ]);
+  await expect(picks.locator('.pick')).toHaveCount(4);
+  await picks.getByRole('tab', { name: 'Flowers' }).click();
   await picks.getByRole('button', { name: 'Print', exact: true }).click();
-  await expect(picks.locator('.pick')).toHaveCount(3);
-  await picks.getByRole('button', { name: 'Embroidery', exact: true }).click();
-  await picks.getByRole('button', { name: /Show all/ }).click();
+  await expect(picks.locator('.pick')).toHaveCount(1);
+  await picks.getByRole('tab', { name: 'Sporty' }).click();
+  await picks.getByRole('button', { name: 'All', exact: true }).click();
   await picks.getByRole('button', { name: /Add Cricket/ }).click();
   await expect(page.locator('.fin.emb')).toHaveAttribute('aria-pressed', 'true');
+  // black fabric: the tiles switch to the white-outline pictures
+  await page.getByRole('button', { name: 'Black' }).first().click();
+  await expect(picks.locator('.pick img').first()).toHaveAttribute('src', /him-cricket-dark\.svg$/);
+});
+
+test('admin popular picks: add one with its background removed, reorder, hide, and delete', async ({
+  page,
+}) => {
+  await logIn(page, 'admin');
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Popular picks' }).click();
+  await expect(page.getByRole('heading', { name: /^Smileys/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a pick' }).click();
+  await page.getByLabel('Name').fill('Big smile');
+  await page.getByLabel('Topic').selectOption('Cute');
+  await page.getByText('Print', { exact: true }).click();
+  await page
+    .locator('.pk-field')
+    .first()
+    .locator('input[type=file]')
+    .setInputFiles('e2e/fixtures/smile.png');
+  await expect(page.getByAltText('Picture on black fabric')).toBeVisible();
+  await page.getByRole('button', { name: 'Add pick' }).click();
+  const cute = page.locator('.pk-topic', { has: page.getByRole('heading', { name: /^Cute/ }) });
+  await expect(cute.getByText('Big smile')).toBeVisible();
+  await cute.getByRole('button', { name: 'Move Big smile up' }).click();
+  await expect(cute.locator('.pk-info b').first()).toHaveText('Big smile');
+  const row = cute.locator('li', { hasText: 'Big smile' });
+  await row.getByRole('button', { name: 'Hide' }).click();
+  await expect(row).toHaveClass(/off/);
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await row.getByRole('button', { name: 'Yes, delete' }).click();
+  await expect(cute.getByText('Big smile')).toHaveCount(0);
 });

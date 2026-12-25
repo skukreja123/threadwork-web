@@ -8,6 +8,7 @@ import { OrdersTab } from './OrdersTab';
 import { ProductsTab } from './ProductsTab';
 import { UsersTab } from './UsersTab';
 import { DesignsTab } from './DesignsTab';
+import { PicksTab } from './PicksTab';
 import { MessagesTab } from './MessagesTab';
 
 /*
@@ -39,6 +40,7 @@ const TABS = [
   ['orders', 'Orders'],
   ['products', 'Products', true],
   ['designs', 'Designs', true],
+  ['picks', 'Popular picks', true],
   ['users', 'Customers and staff', true],
   ['messages', 'Messages', true],
 ];
@@ -102,6 +104,14 @@ function Portal({ user }) {
               <h2>Designs</h2>
             </header>
             <DesignsTab />
+          </>
+        )}
+        {tab === 'picks' && (
+          <>
+            <header className="atop">
+              <h2>Popular picks</h2>
+            </header>
+            <PicksTab />
           </>
         )}
         {tab === 'users' && (

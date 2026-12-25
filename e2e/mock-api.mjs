@@ -2,6 +2,7 @@
 // checks them. GET /__last-order returns the last order received, so tests can see what the studio sent.
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 
 const PORT = Number(process.env.MOCK_PORT || 4010);
 const products = [
@@ -82,6 +83,29 @@ let last = null;
 
 // saved designs and the gallery: two ready designs to start with, made from the smile picture
 let lastPrompt = null;
+// popular picks: a few of the real ones, served from fixtures/picks like the API serves /picks
+const pick = (id, name, topic, kind, file, dark, position) => ({
+  id,
+  name,
+  topic,
+  kind,
+  image_url: '/picks/' + file + '.svg',
+  dark_image_url: dark ? '/picks/' + file + '-dark.svg' : null,
+  position,
+  active: true,
+});
+const picks = [
+  pick('k1', 'Line smile', 'Smileys', 'embroidery', 'both-line-smile', true, 10),
+  pick('k2', 'Wink', 'Smileys', 'embroidery', 'both-wink', true, 20),
+  pick('k3', 'Heart eyes', 'Smileys', 'embroidery', 'both-heart-eyes', false, 30),
+  pick('k4', 'Sunglasses', 'Smileys', 'embroidery', 'both-cool', false, 40),
+  pick('k5', 'Butterfly', 'Cute', 'embroidery', 'her-butterfly', true, 50),
+  pick('k6', 'Daisies', 'Flowers', 'embroidery', 'her-daisies', false, 60),
+  pick('k7', 'Cherry blossom', 'Flowers', 'print', 'her-blossom', false, 70),
+  pick('k8', 'Cricket', 'Sporty', 'embroidery', 'him-cricket', true, 80),
+  pick('k9', 'Planet', 'Outdoors', 'print', 'him-planet', false, 90),
+];
+const uploads = {};
 const SMILE =
   'data:image/png;base64,' +
   fs.readFileSync(new URL('./fixtures/smile.png', import.meta.url)).toString('base64');
@@ -220,6 +244,59 @@ http
     if (q.method === 'OPTIONS') return r.end();
     r.setHeader('Content-Type', 'application/json');
     if (q.url === '/api/products') return r.end(JSON.stringify(products));
+    // pictures: the picks from fixtures, and admin uploads (kept in memory)
+    if (q.url.startsWith('/picks/')) {
+      const f = new URL(
+        './fixtures/picks/' + q.url.slice(7).replace(/[^a-z0-9.-]/g, ''),
+        import.meta.url
+      );
+      if (!fs.existsSync(f)) return ((r.statusCode = 404), r.end('{}'));
+      r.setHeader('Content-Type', 'image/svg+xml');
+      return r.end(fs.readFileSync(f));
+    }
+    if (q.url.startsWith('/uploads/') && uploads[q.url]) {
+      r.setHeader('Content-Type', 'image/png');
+      return r.end(uploads[q.url]);
+    }
+    if (q.url === '/api/admin/uploads' && q.method === 'POST') {
+      const chunks = [];
+      for await (const c of q) chunks.push(c);
+      const raw = Buffer.concat(chunks),
+        start = raw.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])), // the PNG inside the form
+        url = '/uploads/' + crypto.randomUUID() + '.png';
+      uploads[url] = start >= 0 ? raw.subarray(start) : raw;
+      return r.end(JSON.stringify({ url }));
+    }
+    const ordered = () => [...picks].sort((a, b) => a.position - b.position);
+    if (q.url === '/api/picks') return r.end(JSON.stringify(ordered().filter((p) => p.active)));
+    if (q.url === '/api/admin/picks' && q.method === 'GET') return r.end(JSON.stringify(ordered()));
+    if (q.url === '/api/admin/picks' && q.method === 'POST') {
+      const b = await readBody(q),
+        p = { ...b, id: 'k' + (picks.length + 1) + Date.now(), position: 1000 + picks.length };
+      picks.push(p);
+      return r.end(JSON.stringify(p));
+    }
+    const pm = /^\/api\/admin\/picks\/([\w-]+)(\/move)?$/.exec(q.url);
+    if (pm) {
+      const p = picks.find((x) => x.id === pm[1]);
+      if (!p)
+        return (
+          (r.statusCode = 404),
+          r.end(JSON.stringify({ error: 'That pick no longer exists' }))
+        );
+      if (pm[2]) {
+        const by = Number((await readBody(q)).by),
+          same = ordered().filter((x) => x.topic === p.topic),
+          other = same[same.indexOf(p) + by];
+        if (other) [p.position, other.position] = [other.position, p.position];
+        return r.end(JSON.stringify(ordered()));
+      }
+      if (q.method === 'PUT') return r.end(JSON.stringify(Object.assign(p, await readBody(q))));
+      if (q.method === 'DELETE') {
+        picks.splice(picks.indexOf(p), 1);
+        return ((r.statusCode = 204), r.end());
+      }
+    }
     // Draw with AI: answers after a moment, like the real generator, with the smile picture
     if (q.url === '/api/ai/generate' && q.method === 'POST') {
       const b = await readBody(q);

@@ -27,6 +27,7 @@ import { dataFromLayers, layersFromData, layersFromOrder } from '@/lib/design/sa
 import TextPanel from './TextPanel';
 import AiPanel from './AiPanel';
 import PopularPicks from './PopularPicks';
+import { isDark, pickPng } from '@/lib/design/picks';
 import { buildMockup, previewImage, toBlob } from '@/lib/design/mockup';
 import { api, imgSrc, ownPath } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
@@ -328,6 +329,37 @@ function Inner({ p, user, openLogin }) {
     }
     setSaving(false);
   };
+
+  // a popular pick on the garment follows the fabric: its dark-fabric picture on dark colours, its own on light ones
+  const darkFabric = isDark(color);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const swaps = {};
+      for (const side of ['front', 'back'])
+        for (const l of designs[side])
+          if (l.pick?.dark) {
+            const want = darkFabric ? l.pick.dark : l.pick.light;
+            if (l.pickOn !== want) {
+              try {
+                swaps[l.id] = { src: await pickPng(want), pickOn: want };
+              } catch {
+                // keep the picture it has
+              }
+            }
+          }
+      if (!live || !Object.keys(swaps).length) return;
+      setDesigns((d) => ({
+        front: d.front.map((l) => (swaps[l.id] ? { ...l, ...swaps[l.id] } : l)),
+        back: d.back.map((l) => (swaps[l.id] ? { ...l, ...swaps[l.id] } : l)),
+      }));
+    })();
+    return () => {
+      live = false;
+    };
+    // only when the fabric turns light or dark: the layers are read as they are then
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [darkFabric]);
 
   /** Draw with AI: makes the picture, cuts its background away and adds it. Null when the customer must log in. */
   const gen = async (prompt) => {
@@ -721,7 +753,7 @@ function Inner({ p, user, openLogin }) {
                     <AiPanel onDraw={gen} disabled={full} side={view} />
                   </div>
                 )}
-                <PopularPicks onAdd={add} disabled={full} />
+                <PopularPicks onAdd={add} disabled={full} fabric={color} />
                 {saveOpen && user && (
                   <SaveDesign
                     user={user}

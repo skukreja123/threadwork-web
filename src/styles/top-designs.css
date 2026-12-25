@@ -247,3 +247,17 @@
   background: var(--surface);
   border-radius: 6px;
 }
+
+/* while the top designs load: grey cards the size of the real ones, so the page doesn't jump when they arrive */
+.tops-skel {
+  overflow: hidden;
+}
+.tops-skel .skel {
+  border-radius: 14px 14px 0 0;
+}
+.tskel-body {
+  height: 184px; /* the name, the product and the link under the picture */
+  border-radius: 0 0 14px 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}

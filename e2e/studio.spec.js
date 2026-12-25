@@ -573,3 +573,36 @@ test('admin popular picks: add one with its background removed, reorder, hide, a
   await row.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(cute.getByText('Big smile')).toHaveCount(0);
 });
+
+test('a sleeping server: grey cards hold the space, a notice after 5 s, nothing moves, and the next visit is instant', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let wake;
+  const awake = new Promise((ok) => (wake = ok));
+  await page.route('**/api/products', async (r) => {
+    await awake;
+    await r.continue();
+  });
+  await page.goto('/');
+  await expect(page.locator('.pskel')).toHaveCount(8);
+  const grey = await page
+    .locator('.pskel')
+    .first()
+    .evaluate((e) => e.getBoundingClientRect().height);
+  await expect(page.getByRole('status')).toHaveText(/Getting the shop ready/, { timeout: 8000 });
+  wake();
+  await expect(page.locator('button.pcard').first()).toBeVisible();
+  await expect(page.locator('.pskel')).toHaveCount(0);
+  // a grey card is the size of a product card, so the page doesn't jump when the products come in
+  const card = await page
+    .locator('button.pcard')
+    .first()
+    .evaluate((e) => e.getBoundingClientRect().height);
+  expect(Math.abs(card - grey)).toBeLessThan(8);
+  // the next visit shows the shop at once, even while the server is slow again
+  await page.unroute('**/api/products');
+  await page.route('**/api/products', () => new Promise(() => {}));
+  await page.reload();
+  await expect(page.locator('button.pcard').first()).toBeVisible({ timeout: 2000 });
+});

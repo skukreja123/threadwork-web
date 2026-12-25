@@ -10,7 +10,7 @@ export const DESIGN_STATUS = {
   private: 'Only you',
   pending: 'Waiting for approval',
   published: 'In the gallery',
-  rejected: 'Not approved',
+  rejected: 'Not in the gallery',
 };
 
 import { imgSrc, ownPath } from '@/api/client';

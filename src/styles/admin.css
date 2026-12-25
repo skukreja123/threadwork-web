@@ -600,3 +600,207 @@
 .sheet-files p {
   margin: 12px 0 0;
 }
+
+/* ---------- admin: Popular picks (PicksTab.jsx) ---------- */
+.pk-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.pk-top .mu {
+  margin: 0;
+  max-width: 60ch;
+}
+.pk-topic h3 {
+  margin: 0 0 10px;
+}
+.pk-topic h3 .mu {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.pk-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pk-list li {
+  display: grid;
+  grid-template-columns: 56px 56px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px dashed var(--seam);
+}
+.pk-list li:first-child {
+  border-top: 0;
+}
+.pk-list li.off .pk-prev,
+.pk-list li.off .pk-info b {
+  opacity: 0.45;
+}
+.pk-info {
+  display: grid;
+  gap: 2px;
+}
+.pk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+}
+.pk-prev {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--seam);
+}
+.pk-prev img {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+}
+.pk-prev.light {
+  background: #ffffff;
+}
+.pk-prev.dark {
+  background: #1b1b1f;
+}
+.pk-previews {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pk-previews .pk-prev {
+  width: 120px;
+  height: 120px;
+}
+.pk-form {
+  max-width: 640px;
+}
+.pk-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pk-row label input,
+.pk-row label select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.pk-kind {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.pk-kind legend {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+}
+.pk-kind label {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1.5px solid var(--seam);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.pk-kind label.on {
+  border-color: var(--indigo);
+  box-shadow: inset 0 0 0 1px var(--indigo);
+}
+.pk-kind input {
+  position: absolute;
+  opacity: 0;
+}
+.pk-kind label:has(input:focus-visible) {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+.pk-kind span {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--stone);
+}
+.pk-field {
+  margin-top: 16px;
+}
+.pk-field .lbl {
+  margin: 0;
+}
+.pk-field .mu.small {
+  margin: 2px 0 8px;
+}
+.pk-up {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.pk-file {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+}
+.pk-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pk-file:has(input:focus-visible) {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+.pk-cut,
+.pk-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+}
+.pk-check {
+  margin-top: 16px;
+}
+.pk-acts {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+.pk-tools .dsure,
+.pk-acts .dsure {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 0.92rem;
+}
+@media (max-width: 760px) {
+  .pk-list li {
+    grid-template-columns: 48px 48px 1fr;
+  }
+  .pk-prev {
+    width: 48px;
+    height: 48px;
+  }
+  .pk-tools {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .pk-row,
+  .pk-kind {
+    grid-template-columns: 1fr;
+  }
+}

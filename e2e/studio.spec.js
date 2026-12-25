@@ -482,3 +482,26 @@ test('the admin removes a top design from the homepage, then deletes it for good
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card).toHaveCount(0);
 });
+
+test('draw with AI: describe it, pick a style, the hoop stitches while it draws, then the picture is added', async ({
+  page,
+  request,
+}) => {
+  await logIn(page);
+  await page.goto('/design/p-tee');
+  await page.getByRole('button', { name: /Draw with AI/ }).click();
+  const box = page.getByLabel('Describe the picture');
+  await page.getByRole('button', { name: 'A cup of chai with steam rising' }).click();
+  await expect(box).toHaveValue('A cup of chai with steam rising');
+  await page.getByText('Truck art', { exact: true }).click();
+  await box.press('Enter');
+  await expect(page.locator('.ai-drawing')).toBeVisible();
+  await expect(page.locator('.ai-step-now')).toHaveText('Reading your idea…');
+  await expect(page.getByText('Added to the front')).toBeVisible({ timeout: 15000 });
+  const sent = await (await request.get('http://localhost:4010/__last-prompt')).json();
+  expect(sent).toBe(
+    'A cup of chai with steam rising, in Pakistani truck-art style with bright colours and floral borders'
+  );
+  await page.getByRole('button', { name: 'Change the description' }).click();
+  await expect(box).toHaveValue('A cup of chai with steam rising');
+});

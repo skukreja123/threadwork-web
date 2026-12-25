@@ -25,6 +25,7 @@ import Checkout from './Checkout';
 import SaveDesign from './SaveDesign';
 import { dataFromLayers, layersFromData, layersFromOrder } from '@/lib/design/savedDesigns';
 import TextPanel from './TextPanel';
+import AiPanel from './AiPanel';
 import { buildMockup, previewImage, toBlob } from '@/lib/design/mockup';
 import { api, imgSrc, ownPath } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
@@ -87,9 +88,7 @@ function Inner({ p, user, openLogin }) {
   const [designs, setDesigns] = useState(EMPTY),
     [sel, setSel] = useState({ front: null, back: null }), // the layer being edited on each side
     [gallery, setGallery] = useState([]),
-    [prompt, setPrompt] = useState(''),
-    [msg, setMsg] = useState(''),
-    [busy, setBusy] = useState(false);
+    [msg, setMsg] = useState('');
   // the delivery page has its own address (?step=delivery), so the browser's Back button returns to the design
   const [params, setParams] = useSearchParams(),
     step = params.get('step') === 'delivery' ? 'checkout' : 'design',
@@ -329,24 +328,28 @@ function Inner({ p, user, openLogin }) {
     setSaving(false);
   };
 
-  const gen = async () => {
-    if (!user) return openLogin();
-    setBusy(true);
+  /** Draw with AI: makes the picture, cuts its background away and adds it. Null when the customer must log in. */
+  const gen = async (prompt) => {
+    if (!user) {
+      openLogin();
+      return null;
+    }
     try {
       const r = await api.ai(prompt);
       if (!r.imageUrl)
         throw new Error('The generator sent back no picture. Try a different description.');
       // the backend answers with /uploads/... on the API server; the model always paints a background, so cut it away
-      add(await cutBackground(imgSrc(r.imageUrl)));
-      setMsg(r.remaining != null ? r.remaining + ' AI picture(s) left on your plan.' : '');
+      const src = await cutBackground(imgSrc(r.imageUrl));
+      add(src);
+      setMsg('');
+      return { src, remaining: r.remaining };
     } catch (e) {
-      setMsg(
+      throw new Error(
         e.status === 402
           ? 'You’ve used your free AI pictures. Upgrade your plan to make more.'
           : e.message
       );
     }
-    setBusy(false);
   };
   const fitFor = async (side) => {
     const main = photoOf(side);
@@ -714,28 +717,7 @@ function Inner({ p, user, openLogin }) {
                 )}
                 {source === 'ai' && (
                   <div className="source-body">
-                    <label htmlFor="ai" className="lbl">
-                      Describe the picture
-                    </label>
-                    <div className="inline">
-                      <input
-                        id="ai"
-                        placeholder="A tiger made of neon lines"
-                        value={prompt}
-                        onChange={(e) => setPrompt(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && prompt.trim() && !busy && gen()}
-                      />
-                      <button
-                        className="btn"
-                        disabled={!prompt.trim() || busy || full}
-                        onClick={gen}
-                      >
-                        {busy ? 'Drawing…' : 'Draw it'}
-                      </button>
-                    </div>
-                    <p className="hint small">
-                      It takes a few seconds. The background is removed for you.
-                    </p>
+                    <AiPanel onDraw={gen} disabled={full} side={view} />
                   </div>
                 )}
                 {saveOpen && user && (

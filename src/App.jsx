@@ -5,6 +5,7 @@ import Logo from './Logo';
 import AuthPage from './AuthPage';
 import About from './About';
 import Designs from './Designs.jsx';
+import HowItWorks from './HowItWorks';
 import Footer from './Footer';
 import { useAuth } from './auth';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
@@ -36,6 +37,9 @@ function Header() {
                 {s[0].toUpperCase() + s.slice(1)}
               </button>
             ))}
+          <Link to="/how-it-works" className="lnk">
+            How it works
+          </Link>
           <Link to="/designs" className="lnk">
             Designs
           </Link>
@@ -93,6 +97,7 @@ export default function App() {
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/about" element={<About />} />
         <Route path="/designs" element={<Designs />} />
+        <Route path="/how-it-works" element={<HowItWorks />} />
       </Routes>
       <Footer />
     </>

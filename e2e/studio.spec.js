@@ -400,3 +400,16 @@ test('embroidery check: flat art passes, thin lines get a warning that a bigger 
   await page.getByRole('button', { name: /^Print/ }).click();
   await expect(page.getByText(/thinner than 1 mm/)).toHaveCount(0);
 });
+
+test('how it works: seven steps, each with its pictures, and a way to start', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'See every step, with pictures' }).click();
+  await expect(page).toHaveURL(/\/how-it-works$/);
+  await expect(page.locator('.how-step')).toHaveCount(7);
+  for (const img of await page.locator('.how-shot img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  }
+  await page.getByRole('link', { name: 'Browse ready designs' }).click();
+  await expect(page).toHaveURL(/\/designs$/);
+});

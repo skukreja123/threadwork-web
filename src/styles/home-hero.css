@@ -112,3 +112,37 @@
     clip-path: inset(0 100% 0 0);
   }
 }
+/* under the buttons: what's new, a jump to the Snap it section */
+.hero-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid rgba(243, 214, 75, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f5fa;
+  font: 500 0.95rem var(--body);
+  cursor: pointer;
+}
+.hero-new span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--chalk);
+  color: var(--indigo-deep);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.hero-new:hover {
+  border-color: var(--chalk);
+}
+.hero-new:focus-visible {
+  outline: 3px solid var(--chalk);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-new {
+    animation: rise 0.7s 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}

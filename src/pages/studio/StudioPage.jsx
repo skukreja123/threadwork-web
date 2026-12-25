@@ -27,6 +27,7 @@ import { dataFromLayers, layersFromData, layersFromOrder } from '@/lib/design/sa
 import TextPanel from './TextPanel';
 import AiPanel from './AiPanel';
 import PopularPicks from './PopularPicks';
+import { takeHandOver } from '@/lib/design/handoff';
 import { isDark, pickPng } from '@/lib/design/picks';
 import { buildMockup, previewImage, toBlob } from '@/lib/design/mockup';
 import { api, imgSrc, ownPath } from '@/api/client';
@@ -217,7 +218,16 @@ function Inner({ p, user, openLogin }) {
   }, [photo, main, no3d]);
 
   const [pick, setPick] = useState(null), // a photo of a garment to take a design from
+    [pickMode, setPickMode] = useState(null), // how From a photo opens: null (it decides) or 'shape'
     [source, setSource] = useState(null); // the open way of adding: 'text' or 'ai'
+  // a photo chosen on the homepage ("Try it with a photo") opens straight in One shape
+  useEffect(() => {
+    const h = takeHandOver();
+    if (h) {
+      setPickMode('shape');
+      setPick(h);
+    }
+  }, []);
   const pixels = usePixels(cur?.src),
     embCheck = useEmbroideryCheck(cur);
   /** Changes one layer (the edited one unless named). */
@@ -701,6 +711,7 @@ function Inner({ p, user, openLogin }) {
                           try {
                             setMsg('');
                             setSource(null);
+                            setPickMode(null);
                             setPick(await fileToDataUrl(fl));
                           } catch (er) {
                             setMsg(er.message);
@@ -709,8 +720,10 @@ function Inner({ p, user, openLogin }) {
                       }}
                     />
                     <Icon k="photo" />
-                    <b>From a photo</b>
-                    <span>A design, logo or subject from any photo</span>
+                    <b>
+                      From a photo <span className="new-badge">New</span>
+                    </b>
+                    <span>Tap a print to take it, or a logo or subject</span>
                   </label>
                   <button
                     className={'source' + (source === 'text' ? ' on' : '')}
@@ -775,6 +788,7 @@ function Inner({ p, user, openLogin }) {
                 {pick && (
                   <DesignPicker
                     src={pick}
+                    startMode={pickMode}
                     onClose={() => setPick(null)}
                     onUse={(png) => {
                       add(png);

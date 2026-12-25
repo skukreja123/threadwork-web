@@ -8,6 +8,7 @@ import { go } from '@/utils/scroll';
 import { recall, remember } from '@/utils/cache';
 import Safe3D from '@/components/garment/Safe3D';
 import TopDesigns from './TopDesigns';
+import SnapTapWear from './SnapTapWear';
 import ProductCard from './ProductCard';
 
 /* the little badge the hero shirt wears: thread-orange ring, indigo letters */
@@ -177,6 +178,9 @@ export default function Home() {
                 How it works
               </Link>
             </div>
+            <button className="hero-new" onClick={() => go('snap')}>
+              <span>New</span> Take a design from any photo
+            </button>
           </div>
           <div className="hero-stage">
             {/* three.js arrives after the page is on screen; until then, or without 3D, the flat drawing shows */}
@@ -250,6 +254,8 @@ export default function Home() {
         </div>
         {list && !shown.length && <p className="mu">Nothing in this section yet.</p>}
       </section>
+
+      <SnapTapWear products={list} />
 
       <TopDesigns onReady={() => setTopReady(true)} />
 

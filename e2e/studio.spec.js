@@ -350,7 +350,10 @@ test('save a design to My designs and send it for approval; the admin approves i
   );
   await page.goto('/admin');
   await page.locator('.arail nav button', { hasText: 'Designs' }).click();
-  await page.locator('.dcard', { hasText: name }).getByRole('button', { name: 'Approve', exact: true }).click();
+  await page
+    .locator('.dcard', { hasText: name })
+    .getByRole('button', { name: 'Approve', exact: true })
+    .click();
   await expect(page.locator('.dcard', { hasText: name })).toHaveCount(0);
   await page.goto('/designs');
   await expect(page.locator('.dcard', { hasText: name })).toBeVisible();
@@ -372,4 +375,28 @@ test('no two source files differ only in upper and lower case (Windows treats th
     expect(seen[k], `${f} and ${seen[k]} clash on Windows`).toBeUndefined();
     seen[k] = f;
   }
+});
+
+test('embroidery check: flat art passes, thin lines get a warning that a bigger size fixes', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'smile.png'));
+  await page.getByRole('button', { name: /^Embroidery/ }).click();
+  await expect(page.getByText('Good for embroidery at this size.')).toBeVisible();
+
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(path.join(here, 'fixtures', 'thin-lines.png'));
+  await page.getByRole('button', { name: /^Embroidery/ }).click();
+  await expect(page.getByText(/thinner than 1 mm/)).toBeVisible();
+  await page.getByRole('button', { name: /^Make it \d+ cm$/ }).click();
+  await expect(page.getByText('Good for embroidery at this size.')).toBeVisible();
+  // print needs no such check
+  await page.getByRole('button', { name: /^Print/ }).click();
+  await expect(page.getByText(/thinner than 1 mm/)).toHaveCount(0);
 });

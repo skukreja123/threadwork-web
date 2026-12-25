@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Safe3D, { canWebGL } from './Safe3D';
 import Flat from './Flat';
-import PhotoStage, { colourPhoto, fitPhoto, photoPercent } from './PhotoStage';
+import PhotoStage, { colourPhotoFitted, fitPhoto, photoPercent } from './PhotoStage';
 import {
   CM_PER_UNIT,
   COLORS,
@@ -424,7 +424,7 @@ function Inner({ p, user, openLogin }) {
   const fitFor = async (side) => {
     const main = photoOf(side);
     if (!main) return null;
-    const url = colourPhoto(main, color) || main; // the photo the customer actually saw
+    const url = colourPhotoFitted(main, color) || main; // the photo the customer actually saw, with its fit
     if (fits.current[side] && fits.current[side].src === url) return fits.current[side];
     const im = await new Promise((res) => {
       const i = new Image();
@@ -632,7 +632,7 @@ function Inner({ p, user, openLogin }) {
                 onMove={(x, y, id) => move(view, x, y, id)}
                 onPick={(id) => choose(view, id)}
                 onFit={(ft) =>
-                  (fits.current[view] = { ...ft, src: colourPhoto(photo, color) || photo })
+                  (fits.current[view] = { ...ft, src: colourPhotoFitted(photo, color) || photo })
                 }
                 color={color}
               />

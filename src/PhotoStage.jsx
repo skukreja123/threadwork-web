@@ -326,6 +326,20 @@ export const colourPhoto = (url, hex) => {
     v = key && params(url).get(key);
   return v && v.startsWith('/uploads/') ? v : null;
 };
+/**
+ * The colour photo, carrying the main photo's fit (#fit, arms, sl). The colour photos are the same shot in
+ * another colour, framed the same, so the outline marked on the main photo fits them too. Without it the
+ * placement would be guessed, and a black garment over black trousers hides where the hem is.
+ */
+export const colourPhotoFitted = (url, hex) => {
+  const alt = colourPhoto(url, hex);
+  if (!alt) return null;
+  const from = params(url),
+    keep = new URLSearchParams();
+  for (const k of ['fit', 'arms', 'sl']) if (from.get(k)) keep.set(k, from.get(k));
+  const frag = keep.toString().replace(/%2C/g, ',');
+  return frag ? alt + '#' + frag : alt;
+};
 export const withColourPhoto = (url, key, path) => {
   const ps = params(url);
   if (path) ps.set(key, path.split('#')[0]);
@@ -625,7 +639,7 @@ const loadImg = (src) =>
  */
 export async function photoMockup({ photo, pid, sleeve, color, layers }) {
   if (!photo) return null;
-  const alt = color && colourPhoto(photo, color),
+  const alt = color && colourPhotoFitted(photo, color),
     url = alt || photo,
     img = await loadImg(imgSrc(url).split('#')[0]);
   if (!img) return null;
@@ -755,7 +769,7 @@ function paintLayer(g, photo, dimg, d, f) {
 
 export default function PhotoStage(props) {
   // a photo taken in the chosen colour beats a dyed one
-  const alt = props.color && colourPhoto(props.photo, props.color);
+  const alt = props.color && colourPhotoFitted(props.photo, props.color);
   return alt ? (
     <PhotoView {...props} key={alt} photo={imgSrc(alt)} color={null} />
   ) : (

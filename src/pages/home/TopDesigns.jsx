@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, imgSrc } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
 
 /**
  * Top designs: the gallery's most-ordered ready designs, in a row that scrolls sideways (swipe, arrows, or the
  * tape-measure bar under it). Hidden until there are designs to show.
+ * The admin also gets Remove from website on each card; removed designs wait in Admin → Designs, where they
+ * can be approved again or deleted.
  */
 export default function TopDesigns() {
+  const { user } = useAuth(),
+    admin = user?.role === 'admin',
+    [sure, setSure] = useState(''), // the card whose Remove is waiting for a second click
+    [note, setNote] = useState('');
   const [list, setList] = useState(null),
     row = useRef(null),
     tape = useRef(null),
@@ -71,7 +78,17 @@ export default function TopDesigns() {
       behavior: 'smooth',
     });
   };
-  if (!list || !list.length) return null;
+  const remove = async (d) => {
+    setSure('');
+    try {
+      await api.admin.review(d.id, { status: 'rejected' });
+      setList((l) => l.filter((x) => x.id !== d.id));
+      setNote(`“${d.name}” is off the website. To show it again, approve it in Admin → Designs.`);
+    } catch (e) {
+      setNote(e.message);
+    }
+  };
+  if (!list || (!list.length && !note)) return null;
   return (
     <section id="top-designs" className="wrap sec tops" aria-labelledby="tops-h">
       <div className="tops-head">
@@ -105,6 +122,14 @@ export default function TopDesigns() {
           </Link>
         </div>
       </div>
+      {note && (
+        <p className="tops-note" role="status">
+          {note}{' '}
+          <Link to="/admin" className="textbtn">
+            Admin → Designs
+          </Link>
+        </p>
+      )}
       <ol
         className="tops-row"
         id="top-designs-row"
@@ -137,6 +162,24 @@ export default function TopDesigns() {
                 <span className="tuse">Use this design</span>
               </div>
             </Link>
+            {admin &&
+              (sure === d.id ? (
+                <div className="tadmin" role="group" aria-label={'Remove ' + d.name + '?'}>
+                  <span>Remove from website?</span>
+                  <button type="button" className="danger" onClick={() => remove(d)}>
+                    Remove
+                  </button>
+                  <button type="button" onClick={() => setSure('')}>
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                <div className="tadmin">
+                  <button type="button" className="danger" onClick={() => setSure(d.id)}>
+                    Remove from website
+                  </button>
+                </div>
+              ))}
           </li>
         ))}
       </ol>

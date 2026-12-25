@@ -4,7 +4,8 @@ import { api, imgSrc } from '@/api/client';
 import { CATEGORIES } from '@/lib/design/savedDesigns';
 
 /*
-  Admin: the Designs tab. Approve customers' designs for the gallery, recategorise, take designs out.
+  Admin: the Designs tab. Approve customers' designs for the gallery, recategorise, remove designs from the
+  website (they can be approved again later), or delete them for good.
 */
 /**
  * Designs in the gallery: customers' designs waiting for approval, and everything published.
@@ -13,13 +14,14 @@ import { CATEGORIES } from '@/lib/design/savedDesigns';
 const REVIEW_TABS = [
   ['pending', 'Waiting for approval'],
   ['published', 'In the gallery'],
-  ['rejected', 'Not approved'],
+  ['rejected', 'Removed or not approved'],
 ];
 export function DesignsTab() {
   const [status, setStatus] = useState('pending'),
     [list, setList] = useState(null),
     [err, setErr] = useState(''),
-    [busy, setBusy] = useState('');
+    [busy, setBusy] = useState(''),
+    [sure, setSure] = useState(''); // the design whose Delete is waiting for a second click
   const load = () => {
     setList(null);
     api.admin
@@ -31,8 +33,9 @@ export function DesignsTab() {
   const act = async (id, patch) => {
     setBusy(id);
     setErr('');
+    setSure('');
     try {
-      await api.admin.review(id, patch);
+      await (patch ? api.admin.review(id, patch) : api.admin.deleteDesign(id));
       load();
     } catch (e) {
       setErr(e.message);
@@ -65,7 +68,9 @@ export function DesignsTab() {
           <p className="mu">
             {status === 'pending'
               ? 'Nothing waiting. New requests from customers show here.'
-              : 'None here.'}
+              : status === 'rejected'
+                ? 'Nothing here. Designs you remove from the website show here, and you can approve them again.'
+                : 'None here.'}
           </p>
         </div>
       )}
@@ -119,9 +124,29 @@ export function DesignsTab() {
                       disabled={busy === d.id}
                       onClick={() => act(d.id, { status: 'rejected' })}
                     >
-                      Take out of the gallery
+                      Remove from website
                     </button>
                   )}
+                  {d.status === 'rejected' &&
+                    (sure === d.id ? (
+                      <span className="dsure" role="group" aria-label={'Delete ' + d.name + '?'}>
+                        Delete for good?
+                        <button
+                          className="textbtn danger"
+                          disabled={busy === d.id}
+                          onClick={() => act(d.id, null)}
+                        >
+                          Yes, delete
+                        </button>
+                        <button className="textbtn" onClick={() => setSure('')}>
+                          Keep it
+                        </button>
+                      </span>
+                    ) : (
+                      <button className="textbtn danger" onClick={() => setSure(d.id)}>
+                        Delete
+                      </button>
+                    ))}
                   <Link className="textbtn" to={`/design/${d.product_id}?design=${d.id}`}>
                     Open in the studio
                   </Link>

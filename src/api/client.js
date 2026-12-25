@@ -82,6 +82,7 @@ export const api = {
     status: (id, s) => call('/admin/orders/' + id + '/status', 'PATCH', { status: s }),
     designs: (status) => call('/admin/designs' + (status ? '?status=' + status : '')),
     review: (id, b) => call('/admin/designs/' + id, 'PATCH', b),
+    deleteDesign: (id) => call('/admin/designs/' + id, 'DELETE'),
     products: () => call('/admin/products'),
     addProduct: (b) => call('/admin/products', 'POST', b),
     saveProduct: (id, b) => call('/admin/products/' + id, 'PUT', b),

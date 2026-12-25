@@ -461,3 +461,24 @@ test('on a phone the menu folds behind a Menu button and opens with every link',
   await page.keyboard.press('Escape');
   await expect(page.locator('#site-menu')).toBeHidden();
 });
+
+test('the admin removes a top design from the homepage, then deletes it for good in Admin → Designs', async ({
+  page,
+}) => {
+  await logIn(page, 'admin');
+  await page.goto('/');
+  const row = page.locator('#top-designs-row');
+  const first = row.locator('.tcard').first(),
+    name = await first.locator('h3').innerText();
+  await first.getByRole('button', { name: 'Remove from website' }).click();
+  await first.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('is off the website');
+  await expect(row.getByRole('heading', { name, exact: true })).toHaveCount(0);
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Designs' }).click();
+  await page.getByRole('button', { name: 'Removed or not approved' }).click();
+  const card = page.locator('.dcard', { has: page.getByRole('heading', { name, exact: true }) });
+  await card.getByRole('button', { name: 'Delete', exact: true }).click();
+  await card.getByRole('button', { name: 'Yes, delete' }).click();
+  await expect(card).toHaveCount(0);
+});

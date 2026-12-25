@@ -1,0 +1,106 @@
+/* ---------- about ---------- */
+.about-hero {
+  padding-top: 88px;
+}
+.about-title {
+  font-size: clamp(3.4rem, 8vw, 7rem);
+  max-width: 11ch;
+  color: var(--indigo);
+}
+.about-lead {
+  font-size: 1.25rem;
+  color: var(--stone);
+  max-width: 44ch;
+  margin-top: 18px;
+}
+.about-stitch {
+  width: 300px;
+  margin-top: 26px;
+}
+.about-stitch path {
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+.about-story {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+.about-story > div:first-child > p {
+  max-width: 50ch;
+  font-size: 1.1rem;
+}
+.about-placeholder {
+  color: var(--stone);
+  font-style: italic;
+}
+.about-product {
+  display: grid;
+  gap: 14px;
+}
+.about-product .seg,
+.about-product .row {
+  justify-self: center;
+}
+.about-product-stage {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--mat);
+  overflow: hidden;
+}
+.about-product-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.about-product-stage svg {
+  width: 70%;
+  filter: drop-shadow(0 20px 20px rgba(0, 0, 0, 0.4));
+}
+.about-product .cap {
+  text-align: center;
+}
+.about-value svg {
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  margin-bottom: 12px;
+}
+.about-value h3,
+.about-steps h3 {
+  margin-bottom: 6px;
+}
+.about-cta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 96px;
+  margin-bottom: 96px;
+  padding: 44px 48px;
+  border-radius: 18px;
+  background: var(--mat);
+  color: #fff;
+}
+.about-cta h2 {
+  color: #fff;
+}
+.about-cta .btn {
+  background: var(--chalk);
+  color: var(--indigo-deep);
+}
+.about-cta .btn.ghost {
+  background: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4);
+}

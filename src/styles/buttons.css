@@ -1,0 +1,169 @@
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0.72rem 1.25rem;
+  background: var(--indigo);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+.btn:hover {
+  background: var(--indigo-deep);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.chalk {
+  background: var(--chalk);
+  color: var(--indigo-deep);
+  box-shadow: 0 3px 0 var(--chalk-deep);
+}
+.btn.chalk:hover {
+  background: #f7e06d;
+}
+.btn.chalk:active {
+  box-shadow: 0 1px 0 var(--chalk-deep);
+  transform: translateY(2px);
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--graphite);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.btn.ghost:hover {
+  box-shadow: inset 0 0 0 1.5px var(--indigo);
+}
+.btn.sm {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.95rem;
+}
+.btn.lg {
+  padding: 0.95rem 1.6rem;
+  font-size: 1.1rem;
+}
+.btn.full {
+  width: 100%;
+}
+.btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+.textbtn,
+.lnk,
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--indigo);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.textbtn {
+  display: inline-block;
+  margin-top: 12px;
+}
+.textbtn:hover,
+.lnk:hover,
+.link:hover {
+  text-decoration-style: dashed;
+}
+.textbtn.light {
+  color: #fff;
+  margin: 0;
+}
+.textbtn.danger {
+  color: var(--danger);
+}
+.lnk {
+  color: var(--graphite);
+  text-decoration: none;
+}
+.lnk:hover {
+  text-decoration: underline dashed;
+}
+
+/* segmented control: one choice of a few */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.seg button {
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  padding: 0.42rem 0.95rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.seg button.on {
+  background: var(--indigo);
+  color: #fff;
+}
+.seg.sm {
+  margin-top: 16px;
+  font-size: 0.92rem;
+}
+.seg .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chip {
+  border: 0;
+  border-radius: 8px;
+  padding: 0.4rem 0.78rem;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+.chip:hover {
+  box-shadow: inset 0 0 0 1.5px var(--indigo);
+}
+.chip.on {
+  background: var(--indigo);
+  color: #fff;
+  box-shadow: none;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.row.end {
+  align-items: flex-end;
+}
+.row.c {
+  justify-content: center;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+}
+.fl {
+  flex: 1 1 120px;
+}
+.fl2 {
+  flex: 2 1 220px;
+}

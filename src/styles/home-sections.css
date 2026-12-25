@@ -1,0 +1,361 @@
+/* ---------- sections ---------- */
+.sec {
+  padding-top: 96px;
+}
+.sec > h2 + .sub,
+.head .sub {
+  margin-top: 10px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 36px;
+}
+.notice {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border: 1.5px dashed var(--danger);
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+/* the rail: garment cards with swing tags */
+.rack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 40px 28px;
+  perspective: 1200px;
+}
+.pcard {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transform-style: preserve-3d;
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  border-radius: 14px;
+  background: radial-gradient(80% 60% at 50% 40%, #fff, #f4f5f9);
+  box-shadow:
+    0 1px 0 var(--seam),
+    0 0 0 1px rgba(30, 32, 41, 0.06);
+  overflow: hidden;
+  transition: box-shadow 0.25s;
+}
+.pic svg {
+  width: 78%;
+  filter: drop-shadow(0 14px 14px rgba(20, 25, 67, 0.18));
+}
+.pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pcard:hover .pic {
+  box-shadow:
+    0 24px 40px -18px rgba(20, 25, 67, 0.35),
+    0 0 0 1px rgba(30, 32, 41, 0.06);
+}
+.meta {
+  display: flex;
+  flex-direction: column;
+}
+.pname {
+  font: 800 1.55rem/1.05 var(--display);
+}
+.swing {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  transform: rotate(7deg) translateZ(30px);
+  transform-origin: 12px 50%;
+  padding: 0.35rem 0.75rem 0.35rem 1.5rem;
+  background: var(--chalk);
+  color: var(--indigo-deep);
+  font-weight: 600;
+  font-size: 0.95rem;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.swing i {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--chalk-deep);
+}
+.pcard:hover .swing {
+  transform: rotate(-3deg) translateZ(30px);
+}
+.skel {
+  aspect-ratio: 4 / 5;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #e4e7ee 30%, #f1f3f7 50%, #e4e7ee 70%) 0 0 / 300% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skel {
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* how it works: a real sequence, joined by a stitch line */
+.howto {
+  list-style: none;
+  padding: 0;
+  margin: 36px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+}
+.howto li {
+  position: relative;
+}
+.howto li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  left: 68px;
+  right: -24px;
+  border-top: 2px dashed var(--seam);
+}
+.num {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--indigo);
+  color: var(--chalk);
+  font: 800 1.6rem/1 var(--display);
+  margin-bottom: 18px;
+}
+.howto h3 {
+  margin-bottom: 6px;
+}
+
+/* print vs embroidery, shown on fabric */
+.finishes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 40px;
+  align-items: center;
+}
+.swatch-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.fabric {
+  margin: 0;
+}
+.sample {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 14px 14px 4px 4px;
+  font: 800 clamp(4rem, 9vw, 7.5rem)/1 var(--display);
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 3px), #3b4688;
+  box-shadow: inset 0 -30px 50px -30px rgba(0, 0, 0, 0.4);
+}
+.sample.print {
+  color: rgba(243, 214, 75, 0.9);
+}
+.sample.emb {
+  color: transparent;
+}
+.sample.emb {
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 3px), #3b4688;
+  position: relative;
+}
+.sample.emb::after {
+  content: 'TW';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(45deg, #f7e07a 0 2px, #cfa823 2px 4px);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 0.5px #7a6210);
+}
+.fabric figcaption {
+  display: grid;
+  gap: 2px;
+  padding-top: 12px;
+}
+.fabric figcaption b {
+  font: 800 1.5rem/1 var(--display);
+}
+.fabric figcaption span {
+  color: var(--stone);
+}
+
+/* plans */
+.plans {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin-top: 36px;
+  align-items: stretch;
+}
+.plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.plan.hot {
+  background: var(--mat);
+  color: #fff;
+  box-shadow: none;
+}
+.plan.hot .price small {
+  color: rgba(255, 255, 255, 0.7);
+}
+.badge {
+  position: absolute;
+  top: -12px;
+  right: 22px;
+  padding: 0.2rem 0.7rem;
+  background: var(--chalk);
+  color: var(--indigo-deep);
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.price {
+  font: 800 2.8rem/1 var(--display);
+  margin: 12px 0 16px;
+}
+.price small {
+  font: 400 1rem var(--body);
+  color: var(--stone);
+}
+.plan ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  flex: 1;
+}
+.plan li {
+  padding: 8px 0 8px 22px;
+  border-top: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
+  position: relative;
+}
+.plan li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 17px;
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.plan.hot .btn.chalk:focus-visible {
+  outline-color: #fff;
+}
+
+/* questions */
+.faq {
+  margin-top: 26px;
+  border-top: 2px dashed var(--seam);
+}
+details {
+  border-bottom: 2px dashed var(--seam);
+}
+summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 18px 40px 18px 0;
+  position: relative;
+  font-weight: 600;
+  font-size: 1.12rem;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '+';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 800 1.8rem/1 var(--display);
+  color: var(--indigo);
+  transition: transform 0.2s;
+}
+details[open] summary::after {
+  transform: translateY(-50%) rotate(45deg);
+}
+details p {
+  margin: 0 0 20px;
+  color: var(--stone);
+  max-width: 64ch;
+}
+
+.contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 48px;
+  align-items: start;
+  padding-bottom: 104px;
+}
+.form {
+  padding: 8px 28px 28px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--seam);
+}
+.form .btn {
+  margin-top: 20px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: calc(100vw - 32px);
+  padding: 0.85rem 1.2rem;
+  border-radius: 12px;
+  background: var(--indigo-deep);
+  color: #fff;
+  box-shadow: 0 16px 40px -12px rgba(20, 25, 67, 0.55);
+}

@@ -1,0 +1,71 @@
+/* ---------- while a page's code loads ---------- */
+.page-loading {
+  min-height: 60vh;
+  display: grid;
+  place-items: center;
+  color: var(--stone);
+}
+.hero-flat {
+  width: min(100%, 420px);
+  margin: auto;
+  display: block;
+}
+
+/* ---------- a design brought back from last time ---------- */
+.restored {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 0.92rem;
+}
+.restored .textbtn {
+  margin-left: 4px;
+}
+
+/* ---------- when 3D can't run ---------- */
+.flat-fallback {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+.flat-fallback svg {
+  width: min(100%, 460px);
+  height: auto;
+}
+.flat-fallback p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* ---------- print sharpness ---------- */
+.quality {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.quality.good {
+  color: var(--success);
+}
+.quality.soft,
+.quality.blurry {
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+.quality.soft {
+  background: #fff6d9;
+  color: #6b5300;
+}
+.quality.blurry {
+  background: #fdecea;
+  color: var(--danger);
+}
+.quality .textbtn {
+  display: block;
+  margin-top: 4px;
+  color: inherit;
+}

@@ -369,12 +369,16 @@ test('a past order opens as an editable copy', async ({ page }) => {
 
 test('no two source files differ only in upper and lower case (Windows treats them as one file)', async () => {
   const fs = await import('node:fs');
-  const seen = {};
-  for (const f of fs.readdirSync(path.join(here, '..', 'src'))) {
-    const k = f.replace(/\.[^.]+$/, '').toLowerCase();
-    expect(seen[k], `${f} and ${seen[k]} clash on Windows`).toBeUndefined();
-    seen[k] = f;
-  }
+  const walk = (dir) => {
+    const seen = {};
+    for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (f.isDirectory()) walk(path.join(dir, f.name));
+      const k = f.name.replace(/\.[^.]+$/, '').toLowerCase();
+      expect(seen[k], `${dir}: ${f.name} and ${seen[k]} clash on Windows`).toBeUndefined();
+      seen[k] = f.name;
+    }
+  };
+  walk(path.join(here, '..', 'src'));
 });
 
 test('embroidery check: flat art passes, thin lines get a warning that a bigger size fixes', async ({

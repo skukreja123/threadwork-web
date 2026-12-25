@@ -1,0 +1,25 @@
+/*
+  All of the site's styles, one file per area, loaded in this order (later files can build on earlier ones).
+*/
+@import './base.css'; /* colours, fonts, page basics */
+@import './buttons.css'; /* buttons and links */
+@import './forms.css'; /* form fields */
+@import './header.css'; /* the site header and logo */
+@import './home-hero.css'; /* home: the cutting-mat hero */
+@import './home-sections.css'; /* home: collection, how it works, finishes, plans, questions, contact */
+@import './footer.css'; /* the site footer */
+@import './studio.css'; /* studio: layout, mat, panel */
+@import './boxes.css'; /* boxes used by admin and about */
+@import './auth.css'; /* log in and sign up */
+@import './about.css'; /* about page */
+@import './small-screens.css'; /* smaller screens (several pages) */
+@import './design-picker.css'; /* studio: taking a design from a photo */
+@import './studio-states.css'; /* studio: loading, restored draft, no 3D, print sharpness */
+@import './studio-layers.css'; /* studio: undo and redo, several pictures, text, sizes */
+@import './production-sheet.css'; /* admin: production sheet */
+@import './studio-panel.css'; /* studio: ways to add, the selected picture */
+@import './admin.css'; /* admin workbench */
+@import './checkout.css'; /* delivery page */
+@import './designs.css'; /* designs page, save dialog, embroidery check, order stages */
+@import './how-it-works.css'; /* how it works page */
+@import './top-designs.css'; /* home: top designs row */

@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '@/api/client';
+import { useAuth } from '@/auth/AuthContext';
+import AdminOverview from './AdminOverview';
+import useLoad from '@/hooks/useLoad';
+import { OrdersTab } from './OrdersTab';
+import { ProductsTab } from './ProductsTab';
+import { UsersTab } from './UsersTab';
+import { DesignsTab } from './DesignsTab';
+import { MessagesTab } from './MessagesTab';
+
+/*
+  The staff workbench (/admin): a rail on the left, one tab on the right. Each tab is its own file here.
+  Staff see the overview and orders; admins see everything.
+*/
+export default function Admin() {
+  const { user, openLogin } = useAuth();
+  if (!user || !['admin', 'staff'].includes(user.role))
+    return (
+      <div className="wrap pad">
+        <div className="box">
+          <h3>Staff area</h3>
+          <p>Log in with an admin or staff account to continue.</p>
+          <button className="btn" onClick={openLogin}>
+            Log in
+          </button>{' '}
+          <Link to="/" className="btn ghost">
+            Back home
+          </Link>
+        </div>
+      </div>
+    );
+  return <Portal user={user} />;
+}
+
+const TABS = [
+  ['overview', 'Overview'],
+  ['orders', 'Orders'],
+  ['products', 'Products', true],
+  ['designs', 'Designs', true],
+  ['users', 'Customers and staff', true],
+  ['messages', 'Messages', true],
+];
+/** The staff workbench: a rail on the left, the chosen page on the right. Staff see the overview and orders. */
+function Portal({ user }) {
+  const [tab, setTab] = useState('overview'),
+    [o, e, run] = useLoad(api.admin.orders),
+    [filter, setFilter] = useState({ status: 'all', q: '' });
+  const tabs = TABS.filter((t) => !t[2] || user.role === 'admin'),
+    waiting = o ? o.filter((x) => x.status === 'new').length : 0;
+  const openOrders = (status, q = '') => {
+    setFilter({ status, q });
+    setTab('orders');
+    window.scrollTo(0, 0);
+  };
+  return (
+    <div className="admin">
+      <aside className="arail">
+        <p className="abrand">Workshop</p>
+        <nav aria-label="Admin">
+          {tabs.map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              className={tab === k ? 'on' : ''}
+              aria-current={tab === k ? 'page' : undefined}
+              onClick={() => setTab(k)}
+            >
+              {l}
+              {k === 'orders' && waiting > 0 && <b aria-label={waiting + ' new'}>{waiting}</b>}
+            </button>
+          ))}
+        </nav>
+        <p className="awho">
+          {user.name}
+          <span>{user.role === 'admin' ? 'Admin' : 'Staff'}</span>
+        </p>
+      </aside>
+      <main className="amain">
+        {(tab === 'overview' || tab === 'orders') &&
+          (e ? (
+            <p className="err">Orders could not be loaded: {e}</p>
+          ) : !o ? (
+            <p className="mu">Loading orders…</p>
+          ) : tab === 'overview' ? (
+            <AdminOverview orders={o} onOpenOrders={openOrders} />
+          ) : (
+            <OrdersTab o={o} run={run} filter={filter} setFilter={setFilter} />
+          ))}
+        {tab === 'products' && (
+          <>
+            <header className="atop">
+              <h2>Products</h2>
+            </header>
+            <ProductsTab />
+          </>
+        )}
+        {tab === 'designs' && (
+          <>
+            <header className="atop">
+              <h2>Designs</h2>
+            </header>
+            <DesignsTab />
+          </>
+        )}
+        {tab === 'users' && (
+          <>
+            <header className="atop">
+              <h2>Customers and staff</h2>
+            </header>
+            <UsersTab me={user} />
+          </>
+        )}
+        {tab === 'messages' && (
+          <>
+            <header className="atop">
+              <h2>Messages</h2>
+            </header>
+            <MessagesTab />
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

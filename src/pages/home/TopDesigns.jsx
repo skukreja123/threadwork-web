@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, imgSrc } from '@/api/client';
+
+/**
+ * Top designs: the gallery's most-ordered ready designs, in a row that scrolls sideways (swipe, arrows, or the
+ * tape-measure bar under it). Hidden until there are designs to show.
+ */
+export default function TopDesigns() {
+  const [list, setList] = useState(null),
+    row = useRef(null),
+    tape = useRef(null),
+    // where the row is scrolled to: the visible share and its start, as fractions of the whole row
+    [view, setView] = useState({ size: 1, at: 0 }),
+    edge = { start: view.at < 0.01, end: view.at + view.size > 0.99 };
+  useEffect(() => {
+    api.designs
+      .gallery()
+      .then((l) => setList(l.slice(0, 12)))
+      .catch(() => setList([]));
+  }, []);
+  const look = () => {
+    const r = row.current;
+    if (r) setView({ size: r.clientWidth / r.scrollWidth, at: r.scrollLeft / r.scrollWidth });
+  };
+  useEffect(() => {
+    look();
+    window.addEventListener('resize', look);
+    return () => window.removeEventListener('resize', look);
+  }, [list]);
+  // the tape measure: drag its yellow part, or press anywhere on it, to scroll the row there
+  const fromTape = (e, grab) => {
+    const t = tape.current.getBoundingClientRect(),
+      r = row.current,
+      f = (e.clientX - t.left) / t.width - grab;
+    r.scrollLeft = Math.max(0, Math.min(1 - view.size, f)) * r.scrollWidth;
+  };
+  const tapeDown = (e) => {
+    const t = tape.current.getBoundingClientRect(),
+      f = (e.clientX - t.left) / t.width,
+      on = f >= view.at && f <= view.at + view.size,
+      grab = on ? f - view.at : view.size / 2; // keep the point under the finger where it was grabbed
+    const r = row.current;
+    r.style.scrollSnapType = 'none'; // follow the finger exactly; snap again on release
+    r.style.scrollBehavior = 'auto';
+    fromTape(e, grab);
+    const move = (ev) => fromTape(ev, grab),
+      up = () => {
+        r.style.scrollSnapType = '';
+        r.style.scrollBehavior = '';
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  const tapeKey = (e) => {
+    const k = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 }[e.key];
+    if (k) {
+      e.preventDefault();
+      step(k);
+    }
+  };
+  const step = (dir) => {
+    const r = row.current;
+    if (!r) return;
+    const card = r.querySelector('.tcard'),
+      by = card ? card.offsetWidth + 18 : r.clientWidth * 0.8;
+    r.scrollBy({
+      left: dir * by * Math.max(1, Math.floor(r.clientWidth / by) - 1),
+      behavior: 'smooth',
+    });
+  };
+  if (!list || !list.length) return null;
+  return (
+    <section id="top-designs" className="wrap sec tops" aria-labelledby="tops-h">
+      <div className="tops-head">
+        <div>
+          <h2 id="tops-h">Top designs</h2>
+          <p className="sub">The designs people order most. Start from one and make it yours.</p>
+        </div>
+        <div className="tops-nav">
+          <button
+            type="button"
+            aria-label="Earlier designs"
+            disabled={edge.start}
+            onClick={() => step(-1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label="More designs"
+            disabled={edge.end}
+            onClick={() => step(1)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+          <Link to="/designs" className="textbtn">
+            See all designs
+          </Link>
+        </div>
+      </div>
+      <ol
+        className="tops-row"
+        id="top-designs-row"
+        ref={row}
+        onScroll={look}
+        tabIndex={0}
+        aria-label="Top designs, scroll sideways"
+      >
+        {list.map((d, i) => (
+          <li key={d.id} className="tcard">
+            <Link to={`/design/${d.product_id}?design=${d.id}`} className="tlink">
+              <div className="tprev">
+                {d.preview_url ? (
+                  <img
+                    src={imgSrc(d.preview_url)}
+                    alt={`${d.name} on the ${d.product_name}`}
+                    loading="lazy"
+                  />
+                ) : null}
+                <span className="trank" aria-label={'Number ' + (i + 1)}>
+                  {i + 1}
+                </span>
+              </div>
+              <div className="tbody">
+                <h3>{d.name}</h3>
+                <p className="mu">
+                  {d.product_name}
+                  {d.uses > 0 ? `, ordered ${d.uses} time${d.uses > 1 ? 's' : ''}` : ''}
+                </p>
+                <span className="tuse">Use this design</span>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {view.size < 0.999 && (
+        <div
+          className="tops-tape"
+          ref={tape}
+          role="scrollbar"
+          aria-label="Scroll the top designs"
+          aria-controls="top-designs-row"
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round((view.at / Math.max(0.001, 1 - view.size)) * 100)}
+          tabIndex={0}
+          onPointerDown={tapeDown}
+          onKeyDown={tapeKey}
+        >
+          <span
+            className="tops-thumb"
+            style={{ left: view.at * 100 + '%', width: view.size * 100 + '%' }}
+          />
+        </div>
+      )}
+    </section>
+  );
+}

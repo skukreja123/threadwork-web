@@ -730,3 +730,20 @@ test('link previews: the site has its picture and title for WhatsApp and Instagr
   await page.goto('/open/' + id);
   await expect(page).toHaveURL(new RegExp('/design/p-tee\\?design=' + id));
 });
+
+test('nothing is wider than a phone: no sideways scrolling at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const path of [
+    '/',
+    '/design/p-tee',
+    '/design/p-polo',
+    '/designs',
+    '/how-it-works',
+    '/about',
+  ]) {
+    await page.goto(path);
+    await page.waitForTimeout(500);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(wide, path).toBeLessThanOrEqual(360);
+  }
+});

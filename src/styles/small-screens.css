@@ -9,7 +9,8 @@
     max-width: 460px;
   }
   .studio {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): the column may shrink to the screen; plain 1fr kept it as wide as its widest content (~433 px) */
+    grid-template-columns: minmax(0, 1fr);
   }
   .mat {
     position: relative;

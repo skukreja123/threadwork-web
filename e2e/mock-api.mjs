@@ -81,6 +81,7 @@ const products = [
 let last = null;
 
 // saved designs and the gallery: two ready designs to start with, made from the smile picture
+let lastPrompt = null;
 const SMILE =
   'data:image/png;base64,' +
   fs.readFileSync(new URL('./fixtures/smile.png', import.meta.url)).toString('base64');
@@ -212,13 +213,21 @@ function checkOrder(b) {
 }
 
 http
-  .createServer((q, r) => {
+  .createServer(async (q, r) => {
     r.setHeader('Access-Control-Allow-Origin', '*');
     r.setHeader('Access-Control-Allow-Headers', '*');
     r.setHeader('Access-Control-Allow-Methods', '*');
     if (q.method === 'OPTIONS') return r.end();
     r.setHeader('Content-Type', 'application/json');
     if (q.url === '/api/products') return r.end(JSON.stringify(products));
+    // Draw with AI: answers after a moment, like the real generator, with the smile picture
+    if (q.url === '/api/ai/generate' && q.method === 'POST') {
+      const b = await readBody(q);
+      lastPrompt = b.prompt;
+      await new Promise((ok) => setTimeout(ok, 1800));
+      return r.end(JSON.stringify({ imageUrl: SMILE, remaining: 4 }));
+    }
+    if (q.url === '/__last-prompt') return r.end(JSON.stringify(lastPrompt));
     if (q.url === '/api/auth/google' && q.method === 'POST') {
       let body = '';
       q.on('data', (c) => (body += c));

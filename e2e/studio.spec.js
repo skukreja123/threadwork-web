@@ -904,3 +904,30 @@ test('the admin changes the Pro price and payment number; the Pro page and the p
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.', { exact: false })).toBeVisible();
 });
+
+test('a sleeveless product photo starts the studio sleeveless, so the photo and 3D agree', async ({
+  page,
+}) => {
+  // the women's top with its sleeveless photo, as the shop has it
+  await page.route('**/api/products', async (route) => {
+    const list = await (await route.fetch()).json();
+    const top = list.find((p) => p.id === 'p-top');
+    top.imageUrl = '/uploads/top.jpg#fit=0.4711,0.3115,0.7396,0.3822&sl=none';
+    await route.fulfill({ json: list });
+  });
+  await page.route('**/uploads/top.jpg', (route) =>
+    route.fulfill({ path: path.join(here, 'fixtures', 'scene.jpg') })
+  );
+  await page.goto('/design/p-top');
+  const g = page.getByRole('group', { name: 'Sleeves' });
+  await expect(g.getByRole('button', { name: 'Sleeveless' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.locator('.sleeve-note')).toHaveCount(0);
+  // choosing other sleeves says the photo shows the sleeveless one
+  await g.getByRole('button', { name: 'Short sleeves' }).click();
+  await expect(page.locator('.sleeve-note')).toContainText(
+    'The photo shows the sleeveless version. The 3D view shows your choice: short sleeves.'
+  );
+});

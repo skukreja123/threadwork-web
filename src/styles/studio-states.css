@@ -69,3 +69,8 @@
   margin-top: 4px;
   color: inherit;
 }
+
+/* the product photo shows other sleeves than the ones chosen */
+.sleeve-note {
+  color: var(--chalk);
+}

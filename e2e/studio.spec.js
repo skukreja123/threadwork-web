@@ -983,3 +983,47 @@ test('right-clicking the preview points to Save image instead of the browser men
     'To keep your design, use Save image at the top.'
   );
 });
+
+test('admin notifications: the bell counts what is new, a Pro payment opens Messages, and opening marks them read', async ({
+  page,
+  request,
+}) => {
+  await request.post(MOCK + '/api/messages', {
+    data: {
+      name: 'Zara',
+      email: 'zara@example.com',
+      body: 'Naqsh Pro payment\nMonths: 3 (Rs. 1,797)\nPaid with: JazzCash\nTransaction ID: 98765\nAccount: zara@example.com',
+    },
+  });
+  await logIn(page, 'admin');
+  await page.goto('/admin');
+  const bell = page.getByRole('button', { name: /^Notifications, \d+ unread$/ });
+  await expect(bell).toBeVisible();
+  await expect(page).toHaveTitle(/^\(\d+\) Workshop/);
+  await expect(page.locator('.arail nav button', { hasText: 'Messages' }).locator('b')).toHaveText(
+    /^\d+$/
+  );
+  await bell.click();
+  const panel = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel).toContainText('New order SK-');
+  await expect(panel).toContainText('New sign-up');
+  const pro = panel.locator('li', { hasText: 'zara@example.com' });
+  await expect(pro).toContainText('Pro payment to check');
+  await expect(pro).toContainText('zara@example.com · 3 (Rs. 1,797) · 98765');
+  await pro.getByRole('button').click();
+  await expect(page.getByRole('heading', { name: 'Messages' })).toBeVisible();
+  // opened once, so nothing is unread any more
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Workshop · Naqsh');
+});
+
+test('the studio offers trending colours: beige, sky blue, navy, olive and maroon', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  const names = ['White', 'Black', 'Beige', 'Sky blue', 'Navy blue', 'Olive green', 'Maroon'];
+  for (const n of names)
+    await expect(page.getByRole('button', { name: n, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Navy blue', exact: true }).click();
+  await expect(page.locator('.swname')).toHaveText('Navy blue');
+});

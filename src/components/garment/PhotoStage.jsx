@@ -340,6 +340,8 @@ export const colourPhotoFitted = (url, hex) => {
   const frag = keep.toString().replace(/%2C/g, ',');
   return frag ? alt + '#' + frag : alt;
 };
+/** The photo other colours are dyed from: the black one, with the main photo's fit. */
+export const dyeSource = (url) => colourPhotoFitted(url, '#1b1b1f');
 export const withColourPhoto = (url, key, path) => {
   const ps = params(url);
   if (path) ps.set(key, path.split('#')[0]);
@@ -382,8 +384,13 @@ export function fitPhoto(img, pid, sleeve, url) {
     warp: armWarp(pid, sl, mf.arms),
     cx: mf.cx * W,
     top: mf.top * H,
+    hemY: mf.hem * H, // the hem marked by hand: dyeing stops here, so dark trousers keep their colour
     mask: agrees ? auto.mask : null,
     color: agrees ? auto.color : null,
+    // for dyeing only: what detection found even when it disagrees with the hand-marked fit (dark trousers under a
+    // dark hoodie make it think the garment is longer); recolorPhoto keeps to the marked collar and hem anyway
+    dyeMask: auto.mask,
+    dyeColor: auto.color,
   };
 }
 
@@ -526,6 +533,7 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
  * own light, measured against the garment's average brightness, so the new colour looks like real fabric.
  */
 export function recolorPhoto(img, f, hex) {
+  if (f && f.manual && !f.mask && f.dyeMask) f = { ...f, mask: f.dyeMask, color: f.dyeColor };
   if (!f || !f.ok || !f.color) return null;
   const target = hexRgb(hex),
     src = f.color;
@@ -548,10 +556,13 @@ export function recolorPhoto(img, f, hex) {
   mg.drawImage(f.mask, 0, 0, W, H);
   const coarse = mg.getImageData(0, 0, W, H).data;
   const bgAt = bgModel(p, W, H),
-    alpha = new Float32Array(W * H);
+    alpha = new Float32Array(W * H),
+    // with a fit marked by hand, only between the collar and the hem: hair and trousers the colour of the shirt stay
+    y0 = f.manual ? Math.max(0, Math.floor(f.top - H * 0.035)) : 0,
+    y1 = f.manual && f.hemY ? Math.min(H, Math.ceil(f.hemY + H * 0.012)) : H;
   let ySum = 0,
     yN = 0;
-  for (let y = 0; y < H; y++)
+  for (let y = y0; y < y1; y++)
     for (let x = 0; x < W; x++) {
       const k = y * W + x;
       if (coarse[k * 4 + 3] < 20) continue;
@@ -640,7 +651,8 @@ const loadImg = (src) =>
 export async function photoMockup({ photo, pid, sleeve, color, layers }) {
   if (!photo) return null;
   const alt = color && colourPhotoFitted(photo, color),
-    url = alt || photo,
+    dye = !alt && color && dyeSource(photo), // other colours are dyed from the black photo
+    url = alt || dye || photo,
     img = await loadImg(imgSrc(url).split('#')[0]);
   if (!img) return null;
   const sl = pid === 'hoodie' ? 'full' : sleeve,
@@ -770,11 +782,11 @@ function paintLayer(g, photo, dimg, d, f) {
 export default function PhotoStage(props) {
   // a photo taken in the chosen colour beats a dyed one
   const alt = props.color && colourPhotoFitted(props.photo, props.color);
-  return alt ? (
-    <PhotoView {...props} key={alt} photo={imgSrc(alt)} color={null} />
-  ) : (
-    <PhotoView {...props} />
-  );
+  if (alt) return <PhotoView {...props} key={alt} photo={imgSrc(alt)} color={null} />;
+  // other colours (beige, navy…) are dyed from the black photo when there is one: a dark shirt stands apart from
+  // the light backdrop, so the whole shirt is found (a white one blends into it at the shaded sleeve)
+  const src = props.color && dyeSource(props.photo);
+  return src ? <PhotoView {...props} key={src} photo={imgSrc(src)} /> : <PhotoView {...props} />;
 }
 
 function PhotoView({

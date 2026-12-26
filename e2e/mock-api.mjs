@@ -165,6 +165,7 @@ const planView = () => ({
   clean: { used: plan.clean, limit: plan.plan === 'pro' ? null : 4 },
 });
 let lastMessage = null;
+const messages = [];
 const planSettings = { pro_price: 599, jazzcash: '', easypaisa: '', pay_name: '' };
 const plansInfo = () => ({
   ...planSettings,
@@ -181,7 +182,7 @@ const customer = {
   role: 'customer',
   ai_used: 3,
   designs: 2,
-  created_at: '2026-12-01T10:00:00Z',
+  created_at: new Date(Date.now() - 86400000).toISOString(), // signed up yesterday
 };
 const grants = [];
 const readBody = (q) =>
@@ -362,6 +363,11 @@ http
     }
     if (q.url === '/api/messages' && q.method === 'POST') {
       lastMessage = await readBody(q);
+      messages.unshift({
+        id: 'msg' + messages.length,
+        ...lastMessage,
+        created_at: new Date().toISOString(),
+      });
       return r.end('{}');
     }
     if (q.url === '/__last-message') return r.end(JSON.stringify(lastMessage));
@@ -453,7 +459,7 @@ http
       }
       return r.end(JSON.stringify(grants));
     }
-    if (q.url === '/api/admin/messages') return r.end('[]');
+    if (q.url === '/api/admin/messages') return r.end(JSON.stringify(messages));
     const st = /^\/api\/admin\/orders\/(\w+)\/status$/.exec(q.url);
     if (st && q.method === 'PATCH') {
       let body = '';

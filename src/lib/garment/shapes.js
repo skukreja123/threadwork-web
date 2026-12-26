@@ -142,11 +142,26 @@ export function printQuality(px, cm) {
   };
 }
 
-// colours customers can choose; the product photo is dyed to match, so keep to colours that dye cleanly
-export const COLORS = ['#ffffff', '#1b1b1f'];
+// colours customers can choose in the studio. White and black have their own photos; the others are dyed from the
+// white photo (folds and shadows kept), so keep to colours that dye cleanly. Not stock: shirt orders are paused,
+// so these are for designing; check them with the workshop before orders open.
+export const COLORS = [
+  '#ffffff',
+  '#1b1b1f',
+  '#d8c3a5', // beige
+  '#9ec5e6', // sky blue
+  '#22305a', // navy blue
+  '#5c6340', // olive green
+  '#6e1f2e', // maroon
+];
 export const COLOR_NAMES = {
   '#ffffff': 'White',
   '#1b1b1f': 'Black',
+  '#d8c3a5': 'Beige',
+  '#9ec5e6': 'Sky blue',
+  '#22305a': 'Navy blue',
+  '#5c6340': 'Olive green',
+  '#6e1f2e': 'Maroon',
   '#2b59ff': 'Royal blue',
   '#c0392b': 'Brick red',
   '#2e7d5b': 'Bottle green',

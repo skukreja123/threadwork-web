@@ -21,14 +21,20 @@
   background: var(--mat);
   color: #fff;
 }
+.ahead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 2px dashed rgba(255, 255, 255, 0.22);
+}
 .abrand {
   margin: 0 10px;
   font-family: var(--display);
   font-weight: 800;
   font-size: 1.9rem;
   line-height: 1;
-  padding-bottom: 16px;
-  border-bottom: 2px dashed rgba(255, 255, 255, 0.22);
 }
 .arail nav {
   display: grid;
@@ -557,6 +563,10 @@
   .awho {
     display: none;
   }
+  .ahead {
+    padding: 0;
+    border: 0;
+  }
   .arail nav {
     display: flex;
   }
@@ -802,5 +812,155 @@
   .pk-row,
   .pk-kind {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- notifications: the bell and its list ---------- */
+.abell {
+  position: relative;
+}
+.abell-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.abell-btn:hover,
+.abell-btn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.2);
+}
+.abell-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.abell-btn b {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--chalk);
+  color: var(--indigo-deep);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  box-shadow: 0 0 0 2px var(--indigo);
+}
+.abell-panel {
+  position: fixed;
+  z-index: 60;
+  top: 76px;
+  left: 236px;
+  width: min(420px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - 96px));
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--graphite);
+  box-shadow:
+    0 0 0 1.5px var(--seam),
+    0 30px 60px -20px rgba(20, 25, 67, 0.45);
+}
+.abell-panel header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border-bottom: 1px dashed var(--seam);
+}
+.abell-panel h3 {
+  margin: 0;
+  font: 800 1.3rem var(--display);
+  color: var(--indigo);
+}
+.abell-panel ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.abell-panel li button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  color: inherit;
+}
+.abell-panel li button:hover {
+  background: var(--paper);
+}
+.abell-panel li.new button {
+  background: var(--indigo-soft);
+}
+.abell-kind {
+  min-width: 52px;
+  padding: 3px 0;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--stone);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+.abell-kind.k-pro {
+  background: var(--chalk);
+  color: var(--indigo-deep);
+}
+.abell-kind.k-order {
+  background: var(--indigo);
+  color: #fff;
+}
+.abell-kind.k-design {
+  background: #e5f1ea;
+  color: var(--success);
+}
+.abell-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.abell-text b {
+  font-size: 0.95rem;
+}
+.abell-text span {
+  overflow: hidden;
+  font-size: 0.85rem;
+  color: var(--stone);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.abell-panel time {
+  font-size: 0.75rem;
+  color: var(--stone);
+  white-space: nowrap;
+}
+.abell-empty {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--stone);
+}
+@media (max-width: 860px) {
+  .abell-panel {
+    top: 124px;
+    left: 12px;
   }
 }

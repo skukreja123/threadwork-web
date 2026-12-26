@@ -11,6 +11,8 @@ import { DesignsTab } from './DesignsTab';
 import { PicksTab } from './PicksTab';
 import { MessagesTab } from './MessagesTab';
 import { ProTab } from './ProTab';
+import AlertsBell from './AlertsBell';
+import useAdminAlerts from './useAdminAlerts';
 
 /*
   The staff workbench (/admin): a rail on the left, one tab on the right. Each tab is its own file here.
@@ -52,7 +54,10 @@ function Portal({ user }) {
     [o, e, run] = useLoad(api.admin.orders),
     [filter, setFilter] = useState({ status: 'all', q: '' });
   const tabs = TABS.filter((t) => !t[2] || user.role === 'admin'),
-    waiting = o ? o.filter((x) => x.status === 'new').length : 0;
+    waiting = o ? o.filter((x) => x.status === 'new').length : 0,
+    alerts = useAdminAlerts(user),
+    // unread counts on the tabs they belong to (orders keep their "new" count)
+    unreadOn = (k) => alerts.unread.filter((a) => a.tab === k).length;
   const openOrders = (status, q = '') => {
     setFilter({ status, q });
     setTab('orders');
@@ -61,7 +66,17 @@ function Portal({ user }) {
   return (
     <div className="admin">
       <aside className="arail">
-        <p className="abrand">Workshop</p>
+        <div className="ahead">
+          <p className="abrand">Workshop</p>
+          <AlertsBell
+            {...alerts}
+            onOpen={(t) => {
+              setTab(t);
+              if (t === 'orders') run();
+              window.scrollTo(0, 0);
+            }}
+          />
+        </div>
         <nav aria-label="Admin">
           {tabs.map(([k, l]) => (
             <button
@@ -73,6 +88,9 @@ function Portal({ user }) {
             >
               {l}
               {k === 'orders' && waiting > 0 && <b aria-label={waiting + ' new'}>{waiting}</b>}
+              {k !== 'orders' && unreadOn(k) > 0 && (
+                <b aria-label={unreadOn(k) + ' unread'}>{unreadOn(k)}</b>
+              )}
             </button>
           ))}
         </nav>

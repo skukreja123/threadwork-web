@@ -10,6 +10,7 @@ import Safe3D from '@/components/garment/Safe3D';
 import TopDesigns from './TopDesigns';
 import SnapTapWear from './SnapTapWear';
 import ProductCard from './ProductCard';
+import { FREE, ORDERS_OPEN, PRO } from '@/lib/plan';
 
 /* the little badge the hero shirt wears: thread-orange ring, indigo letters */
 const makeMark = () =>
@@ -32,25 +33,38 @@ const STEPS = [
     'Place your picture',
     'Upload one, take it from a photo, type a name, have AI draw it, or start from a ready design.',
   ],
-  [
-    'Pick a finish and order',
-    'Print or embroidery for each side. We make it and send it to your door.',
-  ],
+  ORDERS_OPEN
+    ? [
+        'Pick a finish and order',
+        'Print or embroidery for each side. We make it and send it to your door.',
+      ]
+    : [
+        'Pick a finish and keep it',
+        'Print or embroidery for each side. Save the image, send it to friends, and keep the design for when shirt orders open.',
+      ],
 ];
 const PLANS = [
-  { n: 'Free', p: 'Rs. 0', f: ['2 AI pictures', 'Upload your own pictures', 'Print on any piece'] },
   {
-    n: 'Creator',
-    p: 'Rs. 999',
-    per: 'a month',
-    f: ['30 AI pictures a month', 'Embroidery previews', 'Priority production'],
-    hot: 1,
+    n: 'Free',
+    p: 'Rs. 0',
+    f: [
+      `${FREE.ai} AI pictures a month`,
+      `${FREE.designs} saved designs`,
+      'Every studio tool: photos, text, popular picks',
+      'Images with a small Naqsh mark',
+    ],
   },
   {
-    n: 'Studio',
-    p: 'Rs. 2,499',
+    n: 'Pro',
+    p: 'Rs. ' + PRO.price.toLocaleString('en-PK'),
     per: 'a month',
-    f: ['Unlimited AI pictures', 'Bulk order pricing', 'A dedicated contact'],
+    f: [
+      `${PRO.ai} AI pictures a month`,
+      `${PRO.designs} saved designs`,
+      'Full-size images, no mark',
+      'Print files ready for any printer',
+    ],
+    hot: 1,
   },
 ];
 const FAQ = [
@@ -64,18 +78,27 @@ const FAQ = [
   ],
   [
     'Can I upload my own picture?',
-    'Yes, any image from your phone or computer. You can also have AI draw one. Free accounts get 2 AI pictures.',
+    `Yes, any image from your phone or computer. You can also have AI draw one: ${FREE.ai} pictures a month on the free plan, ${PRO.ai} with Pro.`,
   ],
   [
-    'Do I need an account to order?',
-    'Yes, you log in to place an order, so you can follow it and find it later.',
+    'How do I pay for Pro?',
+    'By JazzCash or Easypaisa. Choose Get Pro, send the payment, and add the transaction ID in the form. Pro is switched on as soon as the payment is checked.',
   ],
+  ORDERS_OPEN
+    ? [
+        'Do I need an account to order?',
+        'Yes, you log in to place an order, so you can follow it and find it later.',
+      ]
+    : [
+        'When can I order a shirt?',
+        'Shirt orders and delivery open soon. Until then the studio is free to use: design, save and share as much as your plan allows.',
+      ],
 ];
 
 export default function Home() {
   const nav = useNavigate(),
     { hash } = useLocation(),
-    { user, openLogin } = useAuth();
+    { user, openLogin, plan, openUpgrade } = useAuth();
   const mark = useMemo(makeMark, []);
   // last visit's products show at once; fresh ones replace them when the server answers
   const [list, setList] = useState(() => recall('products')),
@@ -153,8 +176,10 @@ export default function Home() {
   };
   const pick = (p) => {
     if (!user) return openLogin();
-    setToast(p.n + ' plan chosen. Payments open soon; we’ll email you when they do.');
-    setTimeout(() => setToast(''), 3600);
+    if (p.n === 'Pro') return openUpgrade('plans');
+    nav('/#collection');
+    setToast('Pick a piece to start designing.');
+    setTimeout(() => setToast(''), 3000);
   };
   return (
     <main>
@@ -167,8 +192,10 @@ export default function Home() {
             </h1>
             <p className="lead">
               Pick a tee, polo or hoodie, add your own picture or one drawn by AI, and drag it
-              exactly where it should go, front and back. Printed or embroidered, then sent to your
-              door.
+              exactly where it should go, front and back.{' '}
+              {ORDERS_OPEN
+                ? 'Printed or embroidered, then sent to your door.'
+                : 'See it printed or embroidered, free.'}
             </p>
             <div className="hero-cta">
               <button className="btn chalk lg" onClick={() => go('collection')}>
@@ -306,7 +333,9 @@ export default function Home() {
 
       <section id="plans" className="wrap sec">
         <h2>Plans</h2>
-        <p className="sub">Every account starts with 2 AI pictures. Upgrade when you want more.</p>
+        <p className="sub">
+          The studio is free. Get Pro for more AI pictures, more saved designs and clean images.
+        </p>
         <div className="plans">
           {PLANS.map((p) => (
             <div key={p.n} className={'plan' + (p.hot ? ' hot' : '')}>
@@ -325,7 +354,11 @@ export default function Home() {
                 className={'btn full' + (p.hot ? ' chalk' : ' ghost')}
                 onClick={() => pick(p)}
               >
-                Choose {p.n}
+                {p.n === 'Pro'
+                  ? plan?.plan === 'pro'
+                    ? 'You have Pro'
+                    : 'Get Pro'
+                  : 'Start designing'}
               </button>
             </div>
           ))}

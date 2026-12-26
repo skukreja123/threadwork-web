@@ -42,7 +42,21 @@ async function flatSide({ pid, sleeve, color, layers }) {
   return c;
 }
 
-export async function buildMockup({ name, pid, sleeve, color, designs, photos }) {
+/**
+ * @param {object} o
+ * @param {boolean} [o.mark] free plan: a light "Made with Naqsh" pattern across the picture
+ * @param {number} [o.height] each side's panel height in pixels (Pro saves larger pictures)
+ */
+export async function buildMockup({
+  name,
+  pid,
+  sleeve,
+  color,
+  designs,
+  photos,
+  mark = false,
+  height = H,
+}) {
   const sides = ['front', 'back'].filter((s) => designs[s].length);
   if (!sides.length) return null;
   const panels = [];
@@ -50,38 +64,66 @@ export async function buildMockup({ name, pid, sleeve, color, designs, photos })
     const args = { pid, sleeve, color, layers: designs[s] };
     panels.push((await photoMockup({ ...args, photo: photos[s] })) || (await flatSide(args)));
   }
-  const pad = 48,
-    gap = 32,
-    foot = 120,
-    ws = panels.map((p) => (p.width * H) / p.height),
+  const f = height / H, // everything scales with the panel height
+    ph = height,
+    pad = 48 * f,
+    gap = 32 * f,
+    foot = 120 * f,
+    ws = panels.map((p) => (p.width * ph) / p.height),
     W = ws.reduce((a, b) => a + b, 0) + gap * (panels.length - 1) + pad * 2,
     c = document.createElement('canvas');
   c.width = Math.round(W);
-  c.height = H + pad * 2 + foot;
+  c.height = Math.round(ph + pad * 2 + foot);
   const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
   g.fillStyle = '#eef0f5';
   g.fillRect(0, 0, c.width, c.height);
   let x = pad;
   panels.forEach((p, i) => {
     g.save();
     g.beginPath();
-    g.roundRect(x, pad, ws[i], H, 18);
+    g.roundRect(x, pad, ws[i], ph, 18 * f);
     g.clip();
-    g.drawImage(p, x, pad, ws[i], H);
+    g.drawImage(p, x, pad, ws[i], ph);
+    if (mark) watermark(g, x, pad, ws[i], ph, f);
     g.restore();
     g.fillStyle = 'rgba(29,35,87,.85)';
-    g.font = '600 26px "Familjen Grotesk", system-ui, sans-serif';
-    g.fillText(sides[i] === 'front' ? 'Front' : 'Back', x + 18, pad + H - 22);
+    g.font = `600 ${26 * f}px "Familjen Grotesk", system-ui, sans-serif`;
+    g.fillText(sides[i] === 'front' ? 'Front' : 'Back', x + 18 * f, pad + ph - 22 * f);
     x += ws[i] + gap;
   });
   g.fillStyle = '#1d2357';
-  g.font = '800 54px "Big Shoulders Display", "Arial Narrow", sans-serif';
-  g.fillText(name, pad, H + pad + 74);
-  g.font = '500 26px "Familjen Grotesk", system-ui, sans-serif';
+  g.font = `800 ${54 * f}px "Big Shoulders Display", "Arial Narrow", sans-serif`;
+  g.fillText(name, pad, ph + pad + 74 * f);
+  g.font = `500 ${26 * f}px "Familjen Grotesk", system-ui, sans-serif`;
   g.fillStyle = '#555a6b';
-  const tag = 'Designed on Naqsh';
-  g.fillText(tag, c.width - pad - g.measureText(tag).width, H + pad + 70);
+  const tag = mark ? 'Made with Naqsh · Get Pro for a clean picture' : 'Designed on Naqsh';
+  g.fillText(tag, c.width - pad - g.measureText(tag).width, ph + pad + 70 * f);
   return c;
+}
+
+/** "Made with Naqsh" across a panel, light enough to see the design, in rows turned slightly. */
+function watermark(g, x, y, w, h, f) {
+  g.save();
+  g.translate(x + w / 2, y + h / 2);
+  g.rotate(-Math.PI / 9);
+  g.font = `700 ${34 * f}px "Familjen Grotesk", system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 3 * f;
+  g.lineJoin = 'round';
+  const text = 'Made with Naqsh',
+    step = g.measureText(text).width + 90 * f,
+    rows = 150 * f,
+    span = Math.hypot(w, h);
+  for (let ry = -span / 2, r = 0; ry < span / 2; ry += rows, r++)
+    for (let rx = -span / 2 + (r % 2 ? step / 2 : 0); rx < span / 2; rx += step) {
+      g.strokeStyle = 'rgba(20,25,67,.16)'; // seen on light fabric
+      g.strokeText(text, rx, ry);
+      g.fillStyle = 'rgba(255,255,255,.22)'; // and on dark fabric
+      g.fillText(text, rx, ry);
+    }
+  g.restore();
 }
 
 /** A small picture of a design for the gallery: its front (or back) on the product photo, as a JPEG data URL. */

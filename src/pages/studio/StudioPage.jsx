@@ -30,6 +30,8 @@ import PopularPicks from './PopularPicks';
 import { takeHandOver } from '@/lib/design/handoff';
 import { isDark, pickPng } from '@/lib/design/picks';
 import { buildMockup, previewImage, toBlob } from '@/lib/design/mockup';
+import { download, loadImg, printFile } from '@/lib/design/printSheet';
+import { ORDERS_OPEN } from '@/lib/plan';
 import { api, imgSrc, ownPath } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draft';
@@ -80,6 +82,8 @@ export default function Studio() {
 }
 
 function Inner({ p, user, openLogin }) {
+  const { plan, refreshPlan, openUpgrade } = useAuth(),
+    pro = plan?.plan === 'pro';
   const nav = useNavigate(),
     pid = p.base,
     hood = pid === 'hoodie';
@@ -301,6 +305,28 @@ function Inner({ p, user, openLogin }) {
   // a picture of the design to keep, or to send to friends before buying
   const [saving, setSaving] = useState(false),
     canShare = typeof navigator !== 'undefined' && !!navigator.canShare;
+  /** Pro: each side's pictures at their real size on a transparent background, ready for any printer. */
+  const printFiles = async () => {
+    if (!pro) return openUpgrade('plans');
+    setSaving(true);
+    try {
+      let n = 0;
+      for (const side of ['front', 'back']) {
+        const items = [];
+        for (const l of designs[side]) items.push({ l, img: await loadImg(l.src) });
+        for (const mode of ['print', 'embroidery']) {
+          const c = printFile(items, mode);
+          if (!c) continue;
+          download(c, `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${side}-${mode}.png`);
+          n++;
+        }
+      }
+      setMsg(n ? `Saved ${n} print file${n > 1 ? 's' : ''}.` : 'Add a picture first.');
+    } catch (e) {
+      setMsg('The print files weren’t made: ' + e.message);
+    }
+    setSaving(false);
+  };
   const mockup = async (share) => {
     setSaving(true);
     try {
@@ -311,6 +337,9 @@ function Inner({ p, user, openLogin }) {
         color,
         designs,
         photos: { front: p.imageUrl, back: p.backImageUrl },
+        // the free plan's pictures carry a light Naqsh mark; Pro's are larger and clean
+        mark: !pro,
+        height: pro ? 1600 : 1100,
       });
       const blob = c && (await toBlob(c));
       if (!blob) throw new Error('Add a picture first.');
@@ -385,13 +414,11 @@ function Inner({ p, user, openLogin }) {
       const src = await cutBackground(imgSrc(r.imageUrl));
       add(src);
       setMsg('');
+      refreshPlan();
       return { src, remaining: r.remaining };
     } catch (e) {
-      throw new Error(
-        e.status === 402
-          ? 'You’ve used your free AI pictures. Upgrade your plan to make more.'
-          : e.message
-      );
+      if (e.status === 402) openUpgrade('ai');
+      throw new Error(e.message);
     }
   };
   const fitFor = async (side) => {
@@ -481,7 +508,8 @@ function Inner({ p, user, openLogin }) {
   if (step === 'checkout') {
     // after a refresh the design comes back from the draft first; with nothing to order, go back to the studio
     if (restored === null) return <div className="wrap pad mu">Loading your design…</div>;
-    if (!has) {
+    // and while shirt orders are paused, the delivery page isn't open
+    if (!has || !ORDERS_OPEN) {
       setTimeout(() => setStep('design'));
       return null;
     }
@@ -556,6 +584,15 @@ function Inner({ p, user, openLogin }) {
               <button onClick={() => (user ? setSaveOpen(true) : openLogin())} disabled={!has}>
                 {origin?.mine ? 'Save' : 'Save design'}
               </button>
+              {user && (
+                <button
+                  onClick={printFiles}
+                  disabled={!has || saving}
+                  title="Your pictures at their real size, ready for any printer"
+                >
+                  Print files {!pro && <span className="pro-badge">Pro</span>}
+                </button>
+              )}
             </div>
             <div className="seg undo" role="group" aria-label="History">
               <button onClick={hist.undo} disabled={!hist.canUndo} title="Undo (Ctrl+Z)">
@@ -763,7 +800,14 @@ function Inner({ p, user, openLogin }) {
                 )}
                 {source === 'ai' && (
                   <div className="source-body">
-                    <AiPanel onDraw={gen} disabled={full} side={view} />
+                    <AiPanel
+                      onDraw={gen}
+                      disabled={full}
+                      side={view}
+                      allowance={plan?.ai}
+                      pro={pro}
+                      onUpgrade={() => openUpgrade('ai')}
+                    />
                   </div>
                 )}
                 <PopularPicks onAdd={add} disabled={full} fabric={color} />
@@ -773,15 +817,21 @@ function Inner({ p, user, openLogin }) {
                     origin={origin}
                     defaultName={p.name + ' design'}
                     build={buildSave}
-                    onSaved={(d) =>
+                    allowance={plan?.designs}
+                    onLimit={() => {
+                      setSaveOpen(false);
+                      openUpgrade('designs');
+                    }}
+                    onSaved={(d) => {
+                      refreshPlan();
                       setOrigin({
                         id: d.id,
                         name: d.name,
                         mine: true,
                         status: d.status,
                         category: d.category,
-                      })
-                    }
+                      });
+                    }}
                     onClose={() => setSaveOpen(false)}
                   />
                 )}
@@ -1021,9 +1071,15 @@ function Inner({ p, user, openLogin }) {
                 <span className="mu">Total</span>
                 <b>Rs. {price.toLocaleString()}</b>
               </div>
-              <button className="btn" disabled={!has} onClick={() => setStep('checkout')}>
-                Continue to delivery
-              </button>
+              {ORDERS_OPEN ? (
+                <button className="btn" disabled={!has} onClick={() => setStep('checkout')}>
+                  Continue to delivery
+                </button>
+              ) : (
+                <p className="orders-soon">
+                  Shirt orders open soon. Design for free now, and save it to order later.
+                </p>
+              )}
             </div>
           </>
         }

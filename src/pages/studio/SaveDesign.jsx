@@ -9,7 +9,16 @@ import { CATEGORIES, DESIGN_STATUS } from '@/lib/design/savedDesigns';
   - the gallery of ready designs: a customer's design waits for an admin's approval, staff publish straight away.
 */
 const linkTo = (id) => window.location.origin + '/s/' + id;
-export default function SaveDesign({ user, origin, defaultName, build, onSaved, onClose }) {
+export default function SaveDesign({
+  user,
+  origin,
+  defaultName,
+  build,
+  allowance,
+  onLimit,
+  onSaved,
+  onClose,
+}) {
   const shop = ['admin', 'staff'].includes(user.role),
     canUpdate = !!origin?.mine,
     [name, setName] = useState(canUpdate ? origin.name : origin?.name || defaultName),
@@ -38,6 +47,9 @@ export default function SaveDesign({ user, origin, defaultName, build, onSaved, 
       setSaved(d);
       onSaved(d);
     } catch (x) {
+      setBusy('');
+      // the free plan's designs are used up: offer Pro instead of a dead end
+      if (x.status === 402 && onLimit) return onLimit();
       setErr(x.message);
     }
     setBusy('');
@@ -106,6 +118,11 @@ export default function SaveDesign({ user, origin, defaultName, build, onSaved, 
                   new design
                 </label>
               </div>
+            )}
+            {asNew && allowance?.limit != null && (
+              <p className={'allow' + (allowance.used >= allowance.limit - 1 ? ' low' : '')}>
+                {allowance.used} of {allowance.limit} designs saved
+              </p>
             )}
             {err && (
               <p className="err" role="alert">

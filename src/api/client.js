@@ -59,6 +59,8 @@ export const api = {
   products: () => call('/products'),
   message: (b) => call('/messages', 'POST', b),
   ai: (prompt) => call('/ai/generate', 'POST', { prompt }),
+  /** the signed-in user's plan: { plan, pro_until, ai: {used, limit}, designs: {used, limit} } (limit null: no limit) */
+  plan: () => call('/me/plan'),
   picks: () => call('/picks'),
   order: (b) => call('/orders', 'POST', b),
   myOrders: () => call('/orders/mine'),
@@ -96,6 +98,9 @@ export const api = {
     delProduct: (id) => call('/admin/products/' + id, 'DELETE'),
     users: () => call('/admin/users'),
     role: (id, r) => call('/admin/users/' + id + '/role', 'PATCH', { role: r }),
+    grantPro: (id, months, note) => call('/admin/users/' + id + '/pro', 'POST', { months, note }),
+    revokePro: (id) => call('/admin/users/' + id + '/pro', 'DELETE'),
+    proHistory: (id) => call('/admin/users/' + id + '/pro'),
     messages: () => call('/admin/messages'),
   },
 };

@@ -5,6 +5,7 @@ import Flat from '@/components/garment/Flat';
 import PhotoStage, {
   colourPhotoFitted,
   fitPhoto,
+  manualFit,
   photoPercent,
 } from '@/components/garment/PhotoStage';
 import {
@@ -88,7 +89,8 @@ function Inner({ p, user, openLogin }) {
     pid = p.base,
     hood = pid === 'hoodie';
   const [color, setColor] = useState(COLORS.includes(p.color) ? p.color : COLORS[0]),
-    [sleeve, setSleeve] = useState('short'),
+    // start with the sleeves the product photo shows (e.g. the sleeveless women's top), so photo and 3D agree
+    [sleeve, setSleeve] = useState(() => manualFit(p.imageUrl)?.sl || 'short'),
     [view, setView] = useState('front'),
     [main, setMain] = useState('3d'),
     [no3d, setNo3d] = useState(() => !canWebGL()); // this device can't show 3D: the photo leads
@@ -215,7 +217,8 @@ function Inner({ p, user, openLogin }) {
     layers = designs[view],
     cur = layers.find((l) => l.id === sel[view]) || layers[layers.length - 1] || null,
     photoOf = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl),
-    photo = photoOf(view);
+    photo = photoOf(view),
+    photoSleeve = photo && manualFit(photo)?.sl; // the sleeves in the product photo being shown
   useEffect(() => {
     if (!photo && main === 'photo') setMain('3d');
     else if (photo && no3d && main !== 'photo') setMain('photo');
@@ -655,6 +658,12 @@ function Inner({ p, user, openLogin }) {
             </div>
           )}
         </div>
+        {photoSleeve && photoSleeve !== sl && !hood && (
+          <p className="mat-hint sleeve-note">
+            The photo shows the {SLEEVE_NAMES[photoSleeve].toLowerCase()} version. The 3D view shows
+            your choice: {SLEEVE_NAMES[sl].toLowerCase()}.
+          </p>
+        )}
         <p className="mat-hint">
           {no3d
             ? cur

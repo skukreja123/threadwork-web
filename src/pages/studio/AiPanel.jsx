@@ -39,8 +39,11 @@ const PATH =
  *   adds it to the garment; resolves null when nothing was drawn (for example, the customer has to log in first)
  * @param {boolean} p.disabled the side is full
  * @param {string} p.side the side the picture goes on, for the message after it's added
+ * @param {{used: number, limit: number|null}} [p.allowance] this month's AI pictures, from the plan
+ * @param {boolean} [p.pro] the customer has Naqsh Pro
+ * @param {() => void} [p.onUpgrade] shows Naqsh Pro
  */
-export default function AiPanel({ onDraw, disabled, side }) {
+export default function AiPanel({ onDraw, disabled, side, allowance, pro, onUpgrade }) {
   const [text, setText] = useState(''),
     [style, setStyle] = useState('any'),
     [state, setState] = useState('idle'), // idle | drawing | done
@@ -126,7 +129,7 @@ export default function AiPanel({ onDraw, disabled, side }) {
           <p className="mu small">
             Drag it on the garment to move it, or change its size in Your pictures.
             {made.remaining != null &&
-              ` ${made.remaining} AI picture${made.remaining === 1 ? '' : 's'} left on your plan.`}
+              ` ${made.remaining} AI picture${made.remaining === 1 ? '' : 's'} left this month.`}
           </p>
           <div className="ai-done-acts">
             <button className="btn sm" onClick={() => setState('idle')}>
@@ -187,6 +190,17 @@ export default function AiPanel({ onDraw, disabled, side }) {
         Press Enter to draw, Shift + Enter for a new line. It takes a few seconds, and the
         background is removed for you.
       </p>
+      {allowance?.limit != null && (
+        <p className={'allow' + (allowance.limit - allowance.used <= 2 ? ' low' : '')}>
+          {Math.max(0, allowance.limit - allowance.used)} of {allowance.limit}
+          {pro ? ' Pro' : ' free'} AI pictures left this month
+          {!pro && onUpgrade && (
+            <button type="button" className="textbtn" onClick={onUpgrade}>
+              Get more with Pro
+            </button>
+          )}
+        </p>
+      )}
 
       <fieldset className="ai-styles">
         <legend className="lbl">Style</legend>

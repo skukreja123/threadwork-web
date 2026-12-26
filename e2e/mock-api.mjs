@@ -150,6 +150,38 @@ const designs = [
   },
 ];
 const view = (d) => ({ ...d, mine: d.owner === 'me' });
+// Naqsh Pro: the test user's plan. POST /__plan {ai, plan} sets it up for a test; GET /__last-message shows the
+// last message sent (the upgrade form sends one)
+const plan = { plan: 'free', pro_until: null, aiUsed: 0, designLimit: null };
+const LIMITS = { free: { ai: 10, designs: 10 }, pro: { ai: 100, designs: 100 } };
+const planView = () => ({
+  plan: plan.plan,
+  pro_until: plan.pro_until,
+  ai: { used: plan.aiUsed, limit: LIMITS[plan.plan].ai },
+  designs: {
+    used: designs.filter((d) => d.owner === 'me').length,
+    limit: plan.designLimit ?? LIMITS[plan.plan].designs,
+  },
+});
+let lastMessage = null;
+const planSettings = { pro_price: 599, jazzcash: '', easypaisa: '', pay_name: '' };
+const plansInfo = () => ({
+  ...planSettings,
+  free_ai: 10,
+  pro_ai: 100,
+  free_designs: 10,
+  pro_designs: 100,
+});
+const customer = {
+  id: 'c1',
+  name: 'Ayesha Customer',
+  email: 'ayesha@example.com',
+  role: 'customer',
+  ai_used: 3,
+  designs: 2,
+  created_at: '2026-12-01T10:00:00Z',
+};
+const grants = [];
 const readBody = (q) =>
   new Promise((ok) => {
     let b = '';
@@ -297,12 +329,49 @@ http
         return ((r.statusCode = 204), r.end());
       }
     }
-    // Draw with AI: answers after a moment, like the real generator, with the smile picture
-    if (q.url === '/api/ai/generate' && q.method === 'POST') {
+    if (q.url === '/api/me/plan') return r.end(JSON.stringify(planView()));
+    if (q.url === '/api/plans') return r.end(JSON.stringify(plansInfo()));
+    if (q.url === '/api/admin/plans' && q.method === 'PUT') {
       const b = await readBody(q);
+      Object.assign(planSettings, {
+        pro_price: b.proPrice,
+        jazzcash: b.jazzcash,
+        easypaisa: b.easypaisa,
+        pay_name: b.payName,
+      });
+      return r.end(JSON.stringify(plansInfo()));
+    }
+    if (q.url === '/__plan' && q.method === 'POST') {
+      const b = await readBody(q);
+      if (b.ai != null) plan.aiUsed = b.ai;
+      if ('designs' in b) plan.designLimit = b.designs; // a test's own limit (designs are kept between tests)
+      if (b.plan) {
+        plan.plan = b.plan;
+        plan.pro_until = b.plan === 'pro' ? '2027-01-26T10:00:00Z' : null;
+      }
+      return r.end('{}');
+    }
+    if (q.url === '/api/messages' && q.method === 'POST') {
+      lastMessage = await readBody(q);
+      return r.end('{}');
+    }
+    if (q.url === '/__last-message') return r.end(JSON.stringify(lastMessage));
+    // Draw with AI: answers after a moment, like the real generator, with the smile picture; counts this month's
+    if (q.url === '/api/ai/generate' && q.method === 'POST') {
+      const b = await readBody(q),
+        limit = LIMITS[plan.plan].ai;
+      if (plan.aiUsed >= limit) {
+        r.statusCode = 402;
+        return r.end(
+          JSON.stringify({
+            error: `You've used your ${limit} free AI pictures this month. Get Naqsh Pro for more.`,
+          })
+        );
+      }
       lastPrompt = b.prompt;
       await new Promise((ok) => setTimeout(ok, 1800));
-      return r.end(JSON.stringify({ imageUrl: SMILE, remaining: 4 }));
+      plan.aiUsed++;
+      return r.end(JSON.stringify({ imageUrl: SMILE, remaining: limit - plan.aiUsed }));
     }
     if (q.url === '/__last-prompt') return r.end(JSON.stringify(lastPrompt));
     if (q.url === '/api/auth/google' && q.method === 'POST') {
@@ -335,9 +404,46 @@ http
     if (q.url === '/api/admin/users')
       return r.end(
         JSON.stringify([
-          { id: 'u1', name: 'Test Admin', email: 'admin@example.com', role: 'admin', plan: 'free' },
+          {
+            id: 'u1',
+            name: 'Test Admin',
+            email: 'admin@example.com',
+            role: 'admin',
+            plan: 'free',
+            ai_used: 0,
+            designs: 0,
+          },
+          {
+            ...customer,
+            plan: customer.pro_until ? 'pro' : 'free',
+            pro_until: customer.pro_until || null,
+          },
         ])
       );
+    if (q.url === '/api/admin/users/c1/pro') {
+      if (q.method === 'POST') {
+        const b = await readBody(q);
+        customer.pro_until = new Date(Date.UTC(2027, b.months, 26)).toISOString();
+        grants.unshift({
+          months: b.months,
+          pro_until: customer.pro_until,
+          note: b.note,
+          created_at: new Date().toISOString(),
+        });
+        return r.end(JSON.stringify(customer));
+      }
+      if (q.method === 'DELETE') {
+        customer.pro_until = null;
+        grants.unshift({
+          months: 0,
+          pro_until: null,
+          note: 'Pro taken away',
+          created_at: new Date().toISOString(),
+        });
+        return r.end(JSON.stringify(customer));
+      }
+      return r.end(JSON.stringify(grants));
+    }
     if (q.url === '/api/admin/messages') return r.end('[]');
     const st = /^\/api\/admin\/orders\/(\w+)\/status$/.exec(q.url);
     if (st && q.method === 'PATCH') {
@@ -394,6 +500,14 @@ http
         if (path === '/api/designs' && q.method === 'POST') {
           const b = await readBody(q),
             p = products.find((x) => x.id === b.productId);
+          if (planView().designs.used >= planView().designs.limit)
+            return send(
+              {
+                error:
+                  'Free accounts can keep 10 designs. Delete one, or get Naqsh Pro to keep up to 100.',
+              },
+              402
+            );
           const d = {
             id: 'd-' + (designs.length + 1),
             name: b.name,

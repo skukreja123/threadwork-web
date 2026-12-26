@@ -19,12 +19,21 @@ export default defineConfig({
     },
   },
   webServer: [
-    { command: 'node e2e/mock-api.mjs', url: API + '/api/products', reuseExistingServer: !process.env.CI },
+    {
+      command: 'node e2e/mock-api.mjs',
+      url: API + '/api/products',
+      reuseExistingServer: !process.env.CI,
+    },
     {
       command: 'npm run build && npx vite preview --port 4173 --strictPort',
       url: 'http://localhost:4173',
       // a made-up client ID: the tests stand in for Google's script, so nothing reaches Google
-      env: { VITE_API_URL: API, VITE_GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com' },
+      env: {
+        VITE_API_URL: API,
+        VITE_GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
+        // the order flow is tested too, so the tests build with shirt orders open
+        VITE_ORDERS_OPEN: 'true',
+      },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

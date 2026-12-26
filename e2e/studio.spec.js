@@ -747,3 +747,160 @@ test('nothing is wider than a phone: no sideways scrolling at 360 px', async ({ 
     expect(wide, path).toBeLessThanOrEqual(360);
   }
 });
+
+const MOCK = 'http://localhost:4010';
+const asCustomer = (page) =>
+  page.addInitScript(() => {
+    if (localStorage.getItem('tw-user')) return;
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem(
+      'tw-user',
+      JSON.stringify({
+        id: 'u1',
+        name: 'Test Customer',
+        email: 'test@example.com',
+        role: 'customer',
+      })
+    );
+  });
+
+test('Naqsh Pro: the free AI allowance shows, running out opens Pro, and the request reaches the shop', async ({
+  page,
+  request,
+}) => {
+  await request.post(MOCK + '/__plan', { data: { ai: 8, plan: 'free' } });
+  await asCustomer(page);
+  await page.goto('/design/p-tee');
+  await page.getByRole('button', { name: /Draw with AI/ }).click();
+  await expect(page.getByText('2 of 10 free AI pictures left this month')).toBeVisible();
+
+  // all 10 used: drawing again offers Pro instead of a dead end
+  await request.post(MOCK + '/__plan', { data: { ai: 10 } });
+  await page.reload();
+  await page.getByRole('button', { name: /Draw with AI/ }).click();
+  await expect(page.getByText('0 of 10 free AI pictures left this month')).toBeVisible();
+  await page.getByLabel('Describe the picture').fill('A tiger');
+  await page.getByRole('button', { name: 'Draw it' }).click();
+  const dialog = page.getByRole('dialog', { name: /used your 10 free AI pictures/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('table', { name: 'Free and Pro compared' })).toContainText(
+    '100 a month'
+  );
+  await dialog.getByText('3 months').click();
+  await dialog.getByLabel('Paid with').selectOption('Easypaisa');
+  await dialog.getByRole('button', { name: 'Ask for Pro' }).click();
+  await expect(dialog.getByText('Thanks, we’ve got it.')).toBeVisible();
+  const m = await (await request.get(MOCK + '/__last-message')).json();
+  expect(m.email).toBe('test@example.com');
+  expect(m.body).toContain('Months: 3 (Rs. 1,797)');
+  expect(m.body).toContain('Paid with: Easypaisa');
+  await request.post(MOCK + '/__plan', { data: { ai: 0 } });
+});
+
+test('Naqsh Pro: the free plan’s last design slot used, saving opens Pro', async ({
+  page,
+  request,
+}) => {
+  await asCustomer(page);
+  const used = (await (await request.get(MOCK + '/api/me/plan')).json()).designs.used;
+  await request.post(MOCK + '/__plan', { data: { designs: used } });
+  await page.goto('/design/p-tee');
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  await page.getByRole('button', { name: 'Save design' }).click();
+  await expect(page.getByText(`${used} of ${used} designs saved`)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save design' }).click();
+  await expect(
+    page.getByRole('dialog', { name: /designs, the most on the free plan/ })
+  ).toBeVisible();
+  await request.post(MOCK + '/__plan', { data: { designs: null } });
+});
+
+test('Naqsh Pro: the admin gives a customer Pro with the payment reference, and it shows with its history', async ({
+  page,
+}) => {
+  await logIn(page, 'admin');
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Customers and staff' }).click();
+  await page.getByLabel('Find a customer by name or email').fill('ayesha');
+  const row = page.locator('tr', { hasText: 'ayesha@example.com' });
+  await expect(row).toContainText('Free');
+  await expect(row).toContainText('3 AI · 2 designs');
+  await row.getByRole('button', { name: 'Give Pro' }).click();
+  await row.getByLabel('Months of Pro for ayesha@example.com').selectOption('3');
+  await row.getByLabel('Note, such as the transaction ID').fill('JazzCash 0123456789');
+  await row.getByRole('button', { name: 'Give Pro' }).click();
+  await expect(row).toContainText('Pro until 26 April 2027');
+  await row.getByRole('button', { name: 'History' }).click();
+  await expect(row.locator('.pro-hist')).toContainText(
+    '3 months, until 26 April 2027 · JazzCash 0123456789'
+  );
+  // taking Pro away (a refund or a mistake) asks first
+  page.once('dialog', (d) => d.accept());
+  await row.getByRole('button', { name: 'Take Pro away' }).click();
+  await expect(row).toContainText('Free');
+  // staff have no limits, so there is nothing to switch for them
+  await page.getByLabel('Find a customer by name or email').fill('');
+  await expect(page.locator('tr', { hasText: 'admin@example.com' })).toContainText(
+    'Staff: no limits'
+  );
+});
+
+test('Naqsh Pro: a Pro customer sees Pro on the homepage and can save print files', async ({
+  page,
+  request,
+}) => {
+  await request.post(MOCK + '/__plan', { data: { plan: 'pro' } });
+  await asCustomer(page);
+  await page.goto('/#plans');
+  await expect(page.getByRole('button', { name: 'You have Pro' })).toBeVisible();
+  await page.goto('/design/p-tee');
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Print files' }).click();
+  expect((await download).suggestedFilename()).toMatch(/front-print\.png$/);
+  await request.post(MOCK + '/__plan', { data: { plan: 'free' } });
+});
+
+test('the Naqsh Pro page: the price on the swing tag, Free or Pro, and Get Pro opens the payment form', async ({
+  page,
+}) => {
+  await asCustomer(page);
+  await page.goto('/pro');
+  await expect(page.getByRole('heading', { name: 'Naqsh Pro', level: 1 })).toBeVisible();
+  await expect(page.locator('.pro-tag')).toContainText('Rs. 599');
+  await expect(page.locator('.ptag-free')).toContainText('10 AI pictures a month');
+  await expect(page.locator('.ptag-pro')).toContainText('100 saved designs');
+  await page.getByRole('button', { name: 'Get Pro for Rs. 599 a month' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Naqsh Pro' })).toBeVisible();
+});
+
+test('the admin changes the Pro price and payment number; the Pro page and the payment form show them', async ({
+  page,
+}) => {
+  await logIn(page, 'admin');
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Naqsh Pro' }).click();
+  await page.getByLabel('Pro, per month').fill('799');
+  await expect(page.getByText('3 months: Rs. 2,397')).toBeVisible();
+  await page.getByLabel('JazzCash number').fill('0300 1234567');
+  await page.getByLabel('Account holder’s name').fill('Sahil K');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('Saved. The Pro page and the upgrade screen show it now.')
+  ).toBeVisible();
+  await page.goto('/pro');
+  await expect(page.locator('.pro-tag')).toContainText('Rs. 799');
+  await expect(page.locator('.pro-steps')).toContainText('JazzCash 0300 1234567 (Sahil K)');
+  await page.locator('.ptag-pro').getByRole('button', { name: 'Get Pro' }).click();
+  const d = page.getByRole('dialog', { name: 'Naqsh Pro' });
+  await expect(d).toContainText('Send Rs. 799 to JazzCash 0300 1234567 (Sahil K).');
+  await expect(d.getByLabel('Transaction ID')).toBeVisible();
+  // put it back for the other tests
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Naqsh Pro' }).click();
+  await page.getByLabel('Pro, per month').fill('599');
+  await page.getByLabel('JazzCash number').fill('');
+  await page.getByLabel('Account holder’s name').fill('');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: false })).toBeVisible();
+});

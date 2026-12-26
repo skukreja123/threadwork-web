@@ -8,7 +8,7 @@
   upgrade form, and an admin switches Pro on in Admin → Customers and staff.
   VITE_PAY_JAZZCASH, VITE_PAY_EASYPAISA and VITE_PAY_NAME in Vercel still work, for numbers not set in the admin.
 */
-export const FREE = { ai: 10, designs: 10 };
+export const FREE = { ai: 10, designs: 10, clean: 4 };
 export const PRO = { price: 599, ai: 100, designs: 100 };
 
 export const PAY = {
@@ -22,7 +22,11 @@ export function plansFrom(info) {
   const i = info || {};
   return {
     price: i.pro_price ?? PRO.price,
-    free: { ai: i.free_ai ?? FREE.ai, designs: i.free_designs ?? FREE.designs },
+    free: {
+      ai: i.free_ai ?? FREE.ai,
+      designs: i.free_designs ?? FREE.designs,
+      clean: i.free_clean_images ?? FREE.clean,
+    },
     pro: { ai: i.pro_ai ?? PRO.ai, designs: i.pro_designs ?? PRO.designs },
     pay: {
       jazzcash: i.jazzcash || PAY.jazzcash,

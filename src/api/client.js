@@ -63,6 +63,8 @@ export const api = {
   plan: () => call('/me/plan'),
   /** public: { pro_price, free_ai, pro_ai, free_designs, pro_designs, jazzcash, easypaisa, pay_name } */
   plans: () => call('/plans'),
+  /** before saving or sharing an image: { clean, left }; counts one of the free plan's clean images */
+  cleanImage: () => call('/me/clean-image', 'POST'),
   picks: () => call('/picks'),
   order: (b) => call('/orders', 'POST', b),
   myOrders: () => call('/orders/mine'),

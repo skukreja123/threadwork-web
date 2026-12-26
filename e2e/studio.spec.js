@@ -931,3 +931,44 @@ test('a sleeveless product photo starts the studio sleeveless, so the photo and 
     'The photo shows the sleeveless version. The 3D view shows your choice: short sleeves.'
   );
 });
+
+test('free images: the first 4 are clean, then they carry the Naqsh mark; signed out always has the mark', async ({
+  page,
+  request,
+}) => {
+  await request.post(MOCK + '/__plan', { data: { plan: 'free', clean: 2 } });
+  await asCustomer(page);
+  await page.goto('/design/p-tee');
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  const save = () => page.getByRole('button', { name: 'Save image' }).click();
+  let dl = page.waitForEvent('download');
+  await save();
+  await dl;
+  await expect(page.locator('.save-note')).toContainText(
+    'Saved without the mark. 1 clean image left on the free plan.'
+  );
+  dl = page.waitForEvent('download');
+  await save();
+  await dl;
+  await expect(page.locator('.save-note')).toContainText('That was your last clean image');
+  dl = page.waitForEvent('download');
+  await save();
+  await dl;
+  await expect(page.locator('.save-note')).toContainText('Saved with the Naqsh mark.');
+  await page.locator('.save-note').getByRole('button', { name: 'Get Pro' }).click();
+  await expect(page.getByRole('dialog', { name: 'Naqsh Pro' })).toContainText(
+    'First 4 clean, then a Naqsh mark'
+  );
+  await request.post(MOCK + '/__plan', { data: { clean: 0 } });
+});
+
+test('signed out, saved images carry the mark and say how to get clean ones', async ({ page }) => {
+  await page.goto('/design/p-tee');
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save image' }).click();
+  await dl;
+  await expect(page.locator('.save-note')).toContainText(
+    'Sign in to save your first images without the Naqsh mark.'
+  );
+});

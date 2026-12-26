@@ -125,7 +125,7 @@ export default function ProPage() {
               <li>{plans.free.designs} saved designs</li>
               <li>Upload, from a photo, text and popular picks</li>
               <li>Share links to friends</li>
-              <li>Images with a light Naqsh mark</li>
+              <li>Your first {plans.free.clean} images clean, then a light Naqsh mark</li>
             </ul>
             <Link to="/#collection" className="btn ghost full">
               Start designing
@@ -181,7 +181,8 @@ export default function ProPage() {
                 </svg>
               </div>
               <figcaption>
-                <b>Free</b> A light “Made with Naqsh” pattern across the picture.
+                <b>Free</b> After your first {plans.free.clean} clean images, a light “Made with
+                Naqsh” pattern across the picture.
               </figcaption>
             </figure>
             <figure>

@@ -307,6 +307,7 @@ function Inner({ p, user, openLogin }) {
 
   // a picture of the design to keep, or to send to friends before buying
   const [saving, setSaving] = useState(false),
+    [saveNote, setSaveNote] = useState(null), // { text, upgrade } after saving an image, shown under the tools
     canShare = typeof navigator !== 'undefined' && !!navigator.canShare;
   /** Pro: each side's pictures at their real size on a transparent background, ready for any printer. */
   const printFiles = async () => {
@@ -330,9 +331,34 @@ function Inner({ p, user, openLogin }) {
     }
     setSaving(false);
   };
+  /**
+   * Whether this image may be saved without the Naqsh mark: always on Pro; a free account's first few (counted by
+   * the server); never when not signed in. Returns { clean, note } where note tells the customer what happened.
+   */
+  const cleanOrNot = async () => {
+    if (pro) return { clean: true, note: '' };
+    if (!user)
+      return { clean: false, note: 'Sign in to save your first images without the Naqsh mark.' };
+    try {
+      const r = await api.cleanImage();
+      refreshPlan();
+      if (!r.clean)
+        return { clean: false, note: 'Saved with the Naqsh mark. Get Pro for clean images.' };
+      return {
+        clean: true,
+        note:
+          r.left > 0
+            ? `Saved without the mark. ${r.left} clean image${r.left === 1 ? '' : 's'} left on the free plan.`
+            : 'That was your last clean image on the free plan. Next ones carry the Naqsh mark.',
+      };
+    } catch {
+      return { clean: false, note: '' }; // the server can't be reached: keep the mark, still save the picture
+    }
+  };
   const mockup = async (share) => {
     setSaving(true);
     try {
+      const { clean, note } = await cleanOrNot();
       const c = await buildMockup({
         name: p.name,
         pid,
@@ -340,8 +366,8 @@ function Inner({ p, user, openLogin }) {
         color,
         designs,
         photos: { front: p.imageUrl, back: p.backImageUrl },
-        // the free plan's pictures carry a light Naqsh mark; Pro's are larger and clean
-        mark: !pro,
+        // Pro's pictures are larger; free accounts' carry a light Naqsh mark once their clean ones are used
+        mark: !clean,
         height: pro ? 1600 : 1100,
       });
       const blob = c && (await toBlob(c));
@@ -365,6 +391,10 @@ function Inner({ p, user, openLogin }) {
         a.download = file.name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+      if (note) {
+        setSaveNote({ text: note, upgrade: !clean && !!user });
+        setTimeout(() => setSaveNote(null), 8000);
       }
     } catch (e) {
       if (e.name !== 'AbortError') setMsg('The image could not be made. ' + e.message);
@@ -607,6 +637,16 @@ function Inner({ p, user, openLogin }) {
             </div>
             {sideBtns}
           </div>
+          {saveNote && (
+            <p className="save-note" role="status">
+              {saveNote.text}
+              {saveNote.upgrade && (
+                <button className="textbtn light" onClick={() => openUpgrade('plans')}>
+                  Get Pro
+                </button>
+              )}
+            </p>
+          )}
         </div>
         <div className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}>
           <div className="v3d">

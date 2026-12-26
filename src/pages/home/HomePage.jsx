@@ -51,7 +51,7 @@ const plansList = (pl) => [
       `${pl.free.ai} AI pictures a month`,
       `${pl.free.designs} saved designs`,
       'Every studio tool: photos, text, popular picks',
-      'Images with a small Naqsh mark',
+      `First ${pl.free.clean} images clean, then a small Naqsh mark`,
     ],
   },
   {

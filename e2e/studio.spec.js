@@ -972,3 +972,14 @@ test('signed out, saved images carry the mark and say how to get clean ones', as
     'Sign in to save your first images without the Naqsh mark.'
   );
 });
+
+test('right-clicking the preview points to Save image instead of the browser menu', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page.locator('input[type=file]').first().setInputFiles(picture);
+  await page.locator('.views').click({ button: 'right' });
+  await expect(page.locator('.save-note')).toHaveText(
+    'To keep your design, use Save image at the top.'
+  );
+});

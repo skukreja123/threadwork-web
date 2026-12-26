@@ -648,7 +648,19 @@ function Inner({ p, user, openLogin }) {
             </p>
           )}
         </div>
-        <div className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}>
+        <div
+          className={'views ' + (main === 'photo' && photo ? 'main-photo' : 'main-3d')}
+          // the preview isn't saved by right-click or by dragging it out: Save image makes the proper picture
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setSaveNote({
+              text: 'To keep your design, use Save image at the top.',
+              upgrade: false,
+            });
+            setTimeout(() => setSaveNote(null), 5000);
+          }}
+          onDragStart={(e) => e.target.tagName === 'IMG' && e.preventDefault()}
+        >
           <div className="v3d">
             <Safe3D
               fallback={

@@ -860,3 +860,47 @@ test('Naqsh Pro: a Pro customer sees Pro on the homepage and can save print file
   expect((await download).suggestedFilename()).toMatch(/front-print\.png$/);
   await request.post(MOCK + '/__plan', { data: { plan: 'free' } });
 });
+
+test('the Naqsh Pro page: the price on the swing tag, Free or Pro, and Get Pro opens the payment form', async ({
+  page,
+}) => {
+  await asCustomer(page);
+  await page.goto('/pro');
+  await expect(page.getByRole('heading', { name: 'Naqsh Pro', level: 1 })).toBeVisible();
+  await expect(page.locator('.pro-tag')).toContainText('Rs. 599');
+  await expect(page.locator('.ptag-free')).toContainText('10 AI pictures a month');
+  await expect(page.locator('.ptag-pro')).toContainText('100 saved designs');
+  await page.getByRole('button', { name: 'Get Pro for Rs. 599 a month' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Naqsh Pro' })).toBeVisible();
+});
+
+test('the admin changes the Pro price and payment number; the Pro page and the payment form show them', async ({
+  page,
+}) => {
+  await logIn(page, 'admin');
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Naqsh Pro' }).click();
+  await page.getByLabel('Pro, per month').fill('799');
+  await expect(page.getByText('3 months: Rs. 2,397')).toBeVisible();
+  await page.getByLabel('JazzCash number').fill('0300 1234567');
+  await page.getByLabel('Account holder’s name').fill('Sahil K');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('Saved. The Pro page and the upgrade screen show it now.')
+  ).toBeVisible();
+  await page.goto('/pro');
+  await expect(page.locator('.pro-tag')).toContainText('Rs. 799');
+  await expect(page.locator('.pro-steps')).toContainText('JazzCash 0300 1234567 (Sahil K)');
+  await page.locator('.ptag-pro').getByRole('button', { name: 'Get Pro' }).click();
+  const d = page.getByRole('dialog', { name: 'Naqsh Pro' });
+  await expect(d).toContainText('Send Rs. 799 to JazzCash 0300 1234567 (Sahil K).');
+  await expect(d.getByLabel('Transaction ID')).toBeVisible();
+  // put it back for the other tests
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Naqsh Pro' }).click();
+  await page.getByLabel('Pro, per month').fill('599');
+  await page.getByLabel('JazzCash number').fill('');
+  await page.getByLabel('Account holder’s name').fill('');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: false })).toBeVisible();
+});

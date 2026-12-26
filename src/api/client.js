@@ -61,6 +61,8 @@ export const api = {
   ai: (prompt) => call('/ai/generate', 'POST', { prompt }),
   /** the signed-in user's plan: { plan, pro_until, ai: {used, limit}, designs: {used, limit} } (limit null: no limit) */
   plan: () => call('/me/plan'),
+  /** public: { pro_price, free_ai, pro_ai, free_designs, pro_designs, jazzcash, easypaisa, pay_name } */
+  plans: () => call('/plans'),
   picks: () => call('/picks'),
   order: (b) => call('/orders', 'POST', b),
   myOrders: () => call('/orders/mine'),
@@ -100,6 +102,7 @@ export const api = {
     role: (id, r) => call('/admin/users/' + id + '/role', 'PATCH', { role: r }),
     grantPro: (id, months, note) => call('/admin/users/' + id + '/pro', 'POST', { months, note }),
     revokePro: (id) => call('/admin/users/' + id + '/pro', 'DELETE'),
+    planSettings: (b) => call('/admin/plans', 'PUT', b),
     proHistory: (id) => call('/admin/users/' + id + '/pro'),
     messages: () => call('/admin/messages'),
   },

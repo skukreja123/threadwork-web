@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '@/api/client';
-import { FREE, PAY, PRO, longDate } from '@/lib/plan';
+import { Link } from 'react-router-dom';
+import { longDate, rs } from '@/lib/plan';
 
 /*
   Naqsh Pro: what it adds, and how to pay while payments are taken by hand. The customer sends the money by JazzCash
@@ -8,15 +9,15 @@ import { FREE, PAY, PRO, longDate } from '@/lib/plan';
   on in Admin → Customers and staff.
 */
 const HEAD = {
-  ai: (p) => `You’ve used your ${p?.ai?.limit ?? FREE.ai} free AI pictures this month`,
-  designs: (p) =>
-    `You’ve saved ${p?.designs?.limit ?? FREE.designs} designs, the most on the free plan`,
+  ai: (p, pl) => `You’ve used your ${p?.ai?.limit ?? pl.free.ai} free AI pictures this month`,
+  designs: (p, pl) =>
+    `You’ve saved ${p?.designs?.limit ?? pl.free.designs} designs, the most on the free plan`,
   plans: () => 'Naqsh Pro',
 };
 const MONTHS = [1, 3, 12];
-const rs = (n) => 'Rs. ' + n.toLocaleString('en-PK');
 
-export default function UpgradeDialog({ reason, user, plan, close }) {
+export default function UpgradeDialog({ reason, user, plan, plans: pl, close }) {
+  const PAY = pl.pay;
   const [months, setMonths] = useState(1),
     [via, setVia] = useState(PAY.jazzcash ? 'JazzCash' : PAY.easypaisa ? 'Easypaisa' : 'JazzCash'),
     [tid, setTid] = useState(''),
@@ -24,7 +25,7 @@ export default function UpgradeDialog({ reason, user, plan, close }) {
     [err, setErr] = useState('');
   const pro = plan?.plan === 'pro',
     hasNumbers = !!(PAY.jazzcash || PAY.easypaisa),
-    total = PRO.price * months;
+    total = pl.price * months;
   const send = async () => {
     if (hasNumbers && !tid.trim())
       return setErr('Add the transaction ID from your payment message.');
@@ -60,7 +61,9 @@ export default function UpgradeDialog({ reason, user, plan, close }) {
           ×
         </button>
         <h2 id="upgrade-h">
-          {pro && reason === 'plans' ? 'You have Naqsh Pro' : HEAD[reason]?.(plan) || HEAD.plans()}
+          {pro && reason === 'plans'
+            ? 'You have Naqsh Pro'
+            : HEAD[reason]?.(plan, pl) || HEAD.plans()}
         </h2>
         {pro ? (
           <p className="mu">
@@ -79,8 +82,8 @@ export default function UpgradeDialog({ reason, user, plan, close }) {
             <span role="columnheader">Pro</span>
           </div>
           {[
-            ['AI pictures', `${FREE.ai} a month`, `${PRO.ai} a month`],
-            ['Saved designs', `${FREE.designs}`, `${PRO.designs}`],
+            ['AI pictures', `${pl.free.ai} a month`, `${pl.pro.ai} a month`],
+            ['Saved designs', `${pl.free.designs}`, `${pl.pro.designs}`],
             ['Save image', 'With a Naqsh mark', 'Full size, no mark'],
             ['Print files', '—', 'Ready for any printer'],
           ].map(([k, f, p]) => (
@@ -93,6 +96,12 @@ export default function UpgradeDialog({ reason, user, plan, close }) {
             </div>
           ))}
         </div>
+
+        <p className="up-more">
+          <Link to="/pro" onClick={close}>
+            See everything in Pro
+          </Link>
+        </p>
 
         {state === 'sent' ? (
           <div className="up-sent" role="status">
@@ -109,7 +118,7 @@ export default function UpgradeDialog({ reason, user, plan, close }) {
         ) : (
           <>
             <p className="up-price">
-              {rs(PRO.price)} <small>a month</small>
+              {rs(pl.price)} <small>a month</small>
             </p>
             <fieldset className="up-months">
               <legend>How many months</legend>
@@ -122,7 +131,7 @@ export default function UpgradeDialog({ reason, user, plan, close }) {
                     onChange={() => setMonths(m)}
                   />
                   {m} month{m > 1 ? 's' : ''}
-                  <small>{rs(PRO.price * m)}</small>
+                  <small>{rs(pl.price * m)}</small>
                 </label>
               ))}
             </fieldset>

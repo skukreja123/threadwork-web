@@ -10,7 +10,7 @@ import Safe3D from '@/components/garment/Safe3D';
 import TopDesigns from './TopDesigns';
 import SnapTapWear from './SnapTapWear';
 import ProductCard from './ProductCard';
-import { FREE, ORDERS_OPEN, PRO } from '@/lib/plan';
+import { ORDERS_OPEN, rs } from '@/lib/plan';
 
 /* the little badge the hero shirt wears: thread-orange ring, indigo letters */
 const makeMark = () =>
@@ -43,31 +43,31 @@ const STEPS = [
         'Print or embroidery for each side. Save the image, send it to friends, and keep the design for when shirt orders open.',
       ],
 ];
-const PLANS = [
+const plansList = (pl) => [
   {
     n: 'Free',
     p: 'Rs. 0',
     f: [
-      `${FREE.ai} AI pictures a month`,
-      `${FREE.designs} saved designs`,
+      `${pl.free.ai} AI pictures a month`,
+      `${pl.free.designs} saved designs`,
       'Every studio tool: photos, text, popular picks',
       'Images with a small Naqsh mark',
     ],
   },
   {
     n: 'Pro',
-    p: 'Rs. ' + PRO.price.toLocaleString('en-PK'),
+    p: rs(pl.price),
     per: 'a month',
     f: [
-      `${PRO.ai} AI pictures a month`,
-      `${PRO.designs} saved designs`,
+      `${pl.pro.ai} AI pictures a month`,
+      `${pl.pro.designs} saved designs`,
       'Full-size images, no mark',
       'Print files ready for any printer',
     ],
     hot: 1,
   },
 ];
-const FAQ = [
+const faqList = (pl) => [
   [
     'Can I put a design on the front and the back?',
     'Yes. Switch between Front and Back in the designer, or just turn the shirt round, and add one picture to each side.',
@@ -78,7 +78,7 @@ const FAQ = [
   ],
   [
     'Can I upload my own picture?',
-    `Yes, any image from your phone or computer. You can also have AI draw one: ${FREE.ai} pictures a month on the free plan, ${PRO.ai} with Pro.`,
+    `Yes, any image from your phone or computer. You can also have AI draw one: ${pl.free.ai} pictures a month on the free plan, ${pl.pro.ai} with Pro.`,
   ],
   [
     'How do I pay for Pro?',
@@ -98,7 +98,9 @@ const FAQ = [
 export default function Home() {
   const nav = useNavigate(),
     { hash } = useLocation(),
-    { user, openLogin, plan, openUpgrade } = useAuth();
+    { user, openLogin, plan, openUpgrade, plans } = useAuth(),
+    PLANS = plansList(plans),
+    FAQ = faqList(plans);
   const mark = useMemo(makeMark, []);
   // last visit's products show at once; fresh ones replace them when the server answers
   const [list, setList] = useState(() => recall('products')),
@@ -334,7 +336,8 @@ export default function Home() {
       <section id="plans" className="wrap sec">
         <h2>Plans</h2>
         <p className="sub">
-          The studio is free. Get Pro for more AI pictures, more saved designs and clean images.
+          The studio is free. Get Pro for more AI pictures, more saved designs and clean images.{' '}
+          <Link to="/pro">See everything in Pro</Link>
         </p>
         <div className="plans">
           {PLANS.map((p) => (

@@ -1,12 +1,12 @@
 /*
-  The free plan and Naqsh Pro, in one place, so prices and limits are changed here only.
-  The limits themselves are checked by the server (its settings FREE_AI_PER_MONTH and so on); these numbers are for
-  the words on the page, and the server's answer from /api/me/plan wins where they differ.
+  The free plan and Naqsh Pro.
+  The price and the numbers to pay to are set by the admin in Admin → Naqsh Pro and come from the server
+  (/api/plans, read by AuthContext as `plans`); the limits are the server's settings (FREE_AI_PER_MONTH and so on).
+  The numbers below are only used until the server answers, or if it can't be reached.
 
   Pro is sold by hand for now: the customer sends the money by JazzCash or Easypaisa, sends the reference through the
   upgrade form, and an admin switches Pro on in Admin → Customers and staff.
-  Set the numbers to send money to in Vercel: VITE_PAY_JAZZCASH, VITE_PAY_EASYPAISA and VITE_PAY_NAME (the account
-  holder's name). Without them, the form says the payment details will be sent by email.
+  VITE_PAY_JAZZCASH, VITE_PAY_EASYPAISA and VITE_PAY_NAME in Vercel still work, for numbers not set in the admin.
 */
 export const FREE = { ai: 10, designs: 10 };
 export const PRO = { price: 599, ai: 100, designs: 100 };
@@ -16,6 +16,24 @@ export const PAY = {
   easypaisa: import.meta.env.VITE_PAY_EASYPAISA || '',
   name: import.meta.env.VITE_PAY_NAME || '',
 };
+
+/** The server's /api/plans answer, shaped for the pages: { price, free: {ai, designs}, pro: {ai, designs}, pay }. */
+export function plansFrom(info) {
+  const i = info || {};
+  return {
+    price: i.pro_price ?? PRO.price,
+    free: { ai: i.free_ai ?? FREE.ai, designs: i.free_designs ?? FREE.designs },
+    pro: { ai: i.pro_ai ?? PRO.ai, designs: i.pro_designs ?? PRO.designs },
+    pay: {
+      jazzcash: i.jazzcash || PAY.jazzcash,
+      easypaisa: i.easypaisa || PAY.easypaisa,
+      name: i.pay_name || PAY.name,
+    },
+  };
+}
+
+/** "Rs. 1,797" */
+export const rs = (n) => 'Rs. ' + Number(n).toLocaleString('en-PK');
 
 /** Shirt orders and delivery: closed until VITE_ORDERS_OPEN is "true". The studio stays free to use. */
 export const ORDERS_OPEN = import.meta.env.VITE_ORDERS_OPEN === 'true';

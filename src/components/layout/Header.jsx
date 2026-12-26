@@ -71,6 +71,9 @@ export default function Header() {
           <Link to="/designs" className="lnk">
             Designs
           </Link>
+          <Link to="/pro" className="lnk">
+            Pro
+          </Link>
           <Link to="/about" className="lnk">
             About
           </Link>

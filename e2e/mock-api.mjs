@@ -164,6 +164,14 @@ const planView = () => ({
   },
 });
 let lastMessage = null;
+const planSettings = { pro_price: 599, jazzcash: '', easypaisa: '', pay_name: '' };
+const plansInfo = () => ({
+  ...planSettings,
+  free_ai: 10,
+  pro_ai: 100,
+  free_designs: 10,
+  pro_designs: 100,
+});
 const customer = {
   id: 'c1',
   name: 'Ayesha Customer',
@@ -322,6 +330,17 @@ http
       }
     }
     if (q.url === '/api/me/plan') return r.end(JSON.stringify(planView()));
+    if (q.url === '/api/plans') return r.end(JSON.stringify(plansInfo()));
+    if (q.url === '/api/admin/plans' && q.method === 'PUT') {
+      const b = await readBody(q);
+      Object.assign(planSettings, {
+        pro_price: b.proPrice,
+        jazzcash: b.jazzcash,
+        easypaisa: b.easypaisa,
+        pay_name: b.payName,
+      });
+      return r.end(JSON.stringify(plansInfo()));
+    }
     if (q.url === '/__plan' && q.method === 'POST') {
       const b = await readBody(q);
       if (b.ai != null) plan.aiUsed = b.ai;

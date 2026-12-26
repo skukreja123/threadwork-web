@@ -10,6 +10,7 @@ import { UsersTab } from './UsersTab';
 import { DesignsTab } from './DesignsTab';
 import { PicksTab } from './PicksTab';
 import { MessagesTab } from './MessagesTab';
+import { ProTab } from './ProTab';
 
 /*
   The staff workbench (/admin): a rail on the left, one tab on the right. Each tab is its own file here.
@@ -42,6 +43,7 @@ const TABS = [
   ['designs', 'Designs', true],
   ['picks', 'Popular picks', true],
   ['users', 'Customers and staff', true],
+  ['pro', 'Naqsh Pro', true],
   ['messages', 'Messages', true],
 ];
 /** The staff workbench: a rail on the left, the chosen page on the right. Staff see the overview and orders. */
@@ -120,6 +122,14 @@ function Portal({ user }) {
               <h2>Customers and staff</h2>
             </header>
             <UsersTab me={user} />
+          </>
+        )}
+        {tab === 'pro' && (
+          <>
+            <header className="atop">
+              <h2>Naqsh Pro</h2>
+            </header>
+            <ProTab onCustomers={() => setTab('users')} />
           </>
         )}
         {tab === 'messages' && (

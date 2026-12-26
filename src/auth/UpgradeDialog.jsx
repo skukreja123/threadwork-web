@@ -84,7 +84,7 @@ export default function UpgradeDialog({ reason, user, plan, plans: pl, close }) 
           {[
             ['AI pictures', `${pl.free.ai} a month`, `${pl.pro.ai} a month`],
             ['Saved designs', `${pl.free.designs}`, `${pl.pro.designs}`],
-            ['Save image', 'With a Naqsh mark', 'Full size, no mark'],
+            ['Save image', `First ${pl.free.clean} clean, then a Naqsh mark`, 'Full size, no mark'],
             ['Print files', '—', 'Ready for any printer'],
           ].map(([k, f, p]) => (
             <div role="row" className="up-row" key={k}>

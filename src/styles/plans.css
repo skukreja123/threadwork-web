@@ -211,3 +211,13 @@
     text-align: left;
   }
 }
+.save-note {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  color: #dfe2f2;
+}

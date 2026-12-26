@@ -152,7 +152,7 @@ const designs = [
 const view = (d) => ({ ...d, mine: d.owner === 'me' });
 // Naqsh Pro: the test user's plan. POST /__plan {ai, plan} sets it up for a test; GET /__last-message shows the
 // last message sent (the upgrade form sends one)
-const plan = { plan: 'free', pro_until: null, aiUsed: 0, designLimit: null };
+const plan = { plan: 'free', pro_until: null, aiUsed: 0, designLimit: null, clean: 0 };
 const LIMITS = { free: { ai: 10, designs: 10 }, pro: { ai: 100, designs: 100 } };
 const planView = () => ({
   plan: plan.plan,
@@ -162,6 +162,7 @@ const planView = () => ({
     used: designs.filter((d) => d.owner === 'me').length,
     limit: plan.designLimit ?? LIMITS[plan.plan].designs,
   },
+  clean: { used: plan.clean, limit: plan.plan === 'pro' ? null : 4 },
 });
 let lastMessage = null;
 const planSettings = { pro_price: 599, jazzcash: '', easypaisa: '', pay_name: '' };
@@ -170,6 +171,7 @@ const plansInfo = () => ({
   free_ai: 10,
   pro_ai: 100,
   free_designs: 10,
+  free_clean_images: 4,
   pro_designs: 100,
 });
 const customer = {
@@ -331,6 +333,12 @@ http
     }
     if (q.url === '/api/me/plan') return r.end(JSON.stringify(planView()));
     if (q.url === '/api/plans') return r.end(JSON.stringify(plansInfo()));
+    if (q.url === '/api/me/clean-image' && q.method === 'POST') {
+      if (plan.plan === 'pro') return r.end(JSON.stringify({ clean: true, left: null }));
+      if (plan.clean >= 4) return r.end(JSON.stringify({ clean: false, left: 0 }));
+      plan.clean++;
+      return r.end(JSON.stringify({ clean: true, left: 4 - plan.clean }));
+    }
     if (q.url === '/api/admin/plans' && q.method === 'PUT') {
       const b = await readBody(q);
       Object.assign(planSettings, {
@@ -344,6 +352,7 @@ http
     if (q.url === '/__plan' && q.method === 'POST') {
       const b = await readBody(q);
       if (b.ai != null) plan.aiUsed = b.ai;
+      if (b.clean != null) plan.clean = b.clean;
       if ('designs' in b) plan.designLimit = b.designs; // a test's own limit (designs are kept between tests)
       if (b.plan) {
         plan.plan = b.plan;

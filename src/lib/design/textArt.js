@@ -3,6 +3,7 @@ import '@fontsource/pacifico/400';
 import '@fontsource/permanent-marker/400';
 import '@fontsource/playfair-display/700';
 import '@fontsource/playfair-display/700-italic';
+import '@fontsource/noto-nastaliq-urdu/700';
 
 /** The text styles customers choose from: what each is good for is in its name. */
 export const FONTS = [
@@ -11,6 +12,16 @@ export const FONTS = [
   { k: 'script', name: 'Script', family: 'Pacifico', weight: 400 },
   { k: 'marker', name: 'Marker', family: 'Permanent Marker', weight: 400 },
   { k: 'classic', name: 'Classic', family: 'Playfair Display', weight: 700, style: 'italic' },
+  // Urdu in Nastaliq, the calligraphy Naqsh is named after: written right to left, with tall letters and deep tails
+  {
+    k: 'urdu',
+    name: 'اردو',
+    label: 'Urdu calligraphy',
+    family: 'Noto Nastaliq Urdu',
+    weight: 700,
+    rtl: true,
+    tall: true,
+  },
 ];
 export const TEXT_COLORS = ['#1b1b1f', '#ffffff', '#c8102e', '#1d2357', '#f3d64b', '#1f7a47'];
 export const MAX_TEXT = 40;
@@ -37,9 +48,10 @@ export async function renderText({ value, font: fk, color, outline }) {
   }
   const m = document.createElement('canvas').getContext('2d');
   m.font = font(f, px);
-  const lineH = px * 1.12,
+  // Nastaliq letters climb high and their tails hang low, so its lines need much more room
+  const lineH = px * (f.tall ? 1.9 : 1.12),
     stroke = outline ? Math.round(px * 0.09) : 0,
-    pad = Math.round(px * 0.35) + stroke,
+    pad = Math.round(px * (f.tall ? 0.9 : 0.35)) + stroke,
     w = Math.ceil(Math.max(1, ...lines.map((l) => m.measureText(l).width))) + pad * 2,
     h = Math.ceil(lineH * lines.length) + pad * 2,
     c = document.createElement('canvas');
@@ -49,6 +61,7 @@ export async function renderText({ value, font: fk, color, outline }) {
   g.font = font(f, px);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  if (f.rtl) g.direction = 'rtl';
   g.lineJoin = 'round';
   lines.forEach((l, i) => {
     const y = pad + lineH * (i + 0.5);

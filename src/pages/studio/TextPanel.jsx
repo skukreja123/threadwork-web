@@ -54,19 +54,28 @@ export default function TextPanel({ layer, fabric, onAdd, onChange, disabled }) 
         id="tx"
         rows="2"
         maxLength={MAX_TEXT}
-        placeholder="A name, a number or a short line"
+        placeholder={spec.font === 'urdu' ? 'اپنا نام لکھیں' : 'A name, a number or a short line'}
+        dir="auto"
         value={spec.value}
         onChange={(e) => set('value', e.target.value.split('\n').slice(0, 2).join('\n'))}
       />
       <p className="hint small">
         Up to {MAX_TEXT} characters on two lines. {spec.value.length}/{MAX_TEXT}
       </p>
+      {spec.font === 'urdu' && (
+        <p className="hint small">
+          Type in Urdu letters for calligraphy. On a phone, add the Urdu keyboard; on a computer,
+          switch your keyboard to Urdu.
+        </p>
+      )}
       <div className="fonts" role="group" aria-label="Lettering">
         {FONTS.map((f) => (
           <button
             key={f.k}
             className={'font-chip' + (spec.font === f.k ? ' on' : '')}
             aria-pressed={spec.font === f.k}
+            aria-label={f.label}
+            lang={f.rtl ? 'ur' : undefined}
             style={{
               fontFamily: `"${f.family}"`,
               fontWeight: f.weight,

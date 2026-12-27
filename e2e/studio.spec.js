@@ -1027,3 +1027,18 @@ test('the studio offers trending colours: beige, sky blue, navy, olive and maroo
   await page.getByRole('button', { name: 'Navy blue', exact: true }).click();
   await expect(page.locator('.swname')).toHaveText('Navy blue');
 });
+
+test('text in Urdu calligraphy: the Urdu lettering writes a name right to left and puts it on the shirt', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page.getByRole('button', { name: /^Text/ }).click();
+  await page.getByRole('button', { name: 'Urdu calligraphy' }).click();
+  await expect(page.getByText('Type in Urdu letters for calligraphy.')).toBeVisible();
+  await page.getByLabel('Your text').fill('علی');
+  await page.getByRole('button', { name: 'Add text' }).click();
+  await expect(
+    page.getByRole('group', { name: 'Pictures on the front' }).getByRole('button')
+  ).toHaveCount(1);
+  await expect(page.getByLabel('Edit the selected text')).toHaveValue('علی');
+});

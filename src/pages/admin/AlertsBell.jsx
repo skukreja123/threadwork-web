@@ -4,7 +4,14 @@ import { useEffect, useRef, useState } from 'react';
   The bell in the admin portal: how many notices are unread, and the list. Opening it marks them read (from now on
   only newer ones count); each notice opens the tab it's about.
 */
-const ICON = { pro: 'Pro', message: 'Msg', design: 'Design', order: 'Order', user: 'New', ai: 'AI' };
+const ICON = {
+  pro: 'Pro',
+  message: 'Msg',
+  design: 'Design',
+  order: 'Order',
+  user: 'New',
+  ai: 'AI',
+};
 const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
   if (m < 1) return 'just now';

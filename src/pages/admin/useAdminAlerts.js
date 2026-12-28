@@ -11,11 +11,54 @@ const SEEN = 'naqsh-admin-alerts-seen';
 const EVERY = 60_000;
 const WEEK = 7 * 86400_000;
 const seenAt = () => Number(localStorage.getItem(SEEN)) || 0;
+const AI_FIRST = 'naqsh-admin-ai-alert'; // when each AI usage alert was first seen, so it stays read once read
+
+/** The moment an alert with this id was first raised in this browser (kept for today's alerts only). */
+function firstSeen(id) {
+  let all = {};
+  try {
+    all = JSON.parse(localStorage.getItem(AI_FIRST)) || {};
+  } catch {
+    /* start again */
+  }
+  if (!all[id]) {
+    all = Object.fromEntries(
+      Object.entries(all).filter(([k]) => k.slice(3, 13) === id.slice(3, 13))
+    );
+    all[id] = new Date().toISOString();
+    localStorage.setItem(AI_FIRST, JSON.stringify(all));
+  }
+  return all[id];
+}
 
 /** Turns the shop's lists into one list of notices. */
-export function toAlerts({ orders = [], messages = [], designs = [], users = [] }) {
+export function toAlerts({ orders = [], messages = [], designs = [], users = [], ai = null }) {
   const now = Date.now(),
     list = [];
+  // today's free AI allowance: once at 80%, once when it is used up
+  if (ai && ai.limit) {
+    const k = ai.today / ai.limit,
+      step = k >= 1 ? 100 : k >= 0.8 ? 80 : 0;
+    if (step) {
+      const id = `ai-${ai.days?.at(-1)?.day || ''}-${step}`,
+        at = new Date(ai.resets_at).toLocaleTimeString('en-US', {
+          timeZone: 'Asia/Karachi',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      list.push({
+        id,
+        kind: 'ai',
+        title:
+          step === 100
+            ? "Today's free AI pictures are used up"
+            : "80% of today's free AI pictures used",
+        sub: `${ai.today} of ${ai.limit} · resets at ${at}`,
+        at: firstSeen(id),
+        tab: 'overview',
+      });
+    }
+  }
   for (const m of messages) {
     const pro = /^Naqsh Pro/.test(m.body || ''),
       paid = /^Naqsh Pro payment/.test(m.body || ''), // otherwise they asked for the number to pay
@@ -79,13 +122,14 @@ export default function useAdminAlerts(user) {
     known = useRef(null); // ids already shown, so a desktop notice pops up once per new thing
   const check = useCallback(async () => {
     const opt = (p) => p.catch(() => []);
-    const [orders, messages, designs, users] = await Promise.all([
+    const [orders, messages, designs, users, ai] = await Promise.all([
       opt(api.admin.orders()),
       admin ? opt(api.admin.messages()) : [],
       admin ? opt(api.admin.designs('pending')) : [],
       admin ? opt(api.admin.users()) : [],
+      admin ? api.admin.aiUsage().catch(() => null) : null,
     ]);
-    const list = toAlerts({ orders, messages, designs, users });
+    const list = toAlerts({ orders, messages, designs, users, ai });
     // a desktop notice for what arrived since the last check, while the admin is in another tab
     if (
       known.current &&

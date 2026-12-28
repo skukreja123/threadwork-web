@@ -1017,6 +1017,34 @@ test('admin notifications: the bell counts what is new, a Pro payment opens Mess
   await expect(page).toHaveTitle('Workshop · Naqsh');
 });
 
+test("admin AI usage: a bar shows today's AI pictures against the free daily limit, and the bell warns at 80%", async ({
+  page,
+  request,
+}) => {
+  await request.post(MOCK + '/__ai-usage', { data: { today: 104 } });
+  try {
+    await logIn(page, 'admin');
+    await page.goto('/admin');
+    const panel = page.getByRole('region', { name: 'AI pictures today' });
+    await expect(panel.locator('.aiuse-count')).toHaveText('104 of 129');
+    await expect(panel.getByRole('meter', { name: 'AI pictures used today' })).toHaveAttribute(
+      'aria-valuenow',
+      '104'
+    );
+    await expect(panel.locator('.aiuse-status')).toHaveText(
+      '81% used. Almost used up: about 25 pictures left today.'
+    );
+    await expect(panel).toContainText('Pakistan time');
+    await expect(panel.locator('.aiuse-days li')).toHaveCount(7);
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Notifications' })).toContainText(
+      "80% of today's free AI pictures used"
+    );
+  } finally {
+    await request.post(MOCK + '/__ai-usage', { data: { today: 0 } });
+  }
+});
+
 test('the studio offers trending colours: beige, sky blue, navy, olive and maroon', async ({
   page,
 }) => {

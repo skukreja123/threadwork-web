@@ -153,6 +153,24 @@ const view = (d) => ({ ...d, mine: d.owner === 'me' });
 // Naqsh Pro: the test user's plan. POST /__plan {ai, plan} sets it up for a test; GET /__last-message shows the
 // last message sent (the upgrade form sends one)
 const plan = { plan: 'free', pro_until: null, aiUsed: 0, designLimit: null, clean: 0 };
+// AI pictures drawn today across the shop, for the admin's usage bar. POST /__ai-usage {today} sets it for a test.
+const aiDay = { today: 0 };
+const aiUsageView = () => {
+  const now = new Date(),
+    day = (k) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - k));
+  return {
+    today: aiDay.today,
+    limit: 129,
+    neurons_used: aiDay.today * 77,
+    neurons_limit: 10000,
+    neurons_per_picture: 77,
+    resets_at: day(-1).toISOString(),
+    days: [6, 5, 4, 3, 2, 1, 0].map((k) => ({
+      day: day(k).toISOString().slice(0, 10),
+      pictures: k === 0 ? aiDay.today : [12, 30, 8, 45, 20, 64][k - 1],
+    })),
+  };
+};
 const LIMITS = { free: { ai: 10, designs: 10 }, pro: { ai: 100, designs: 100 } };
 const planView = () => ({
   plan: plan.plan,
@@ -350,6 +368,11 @@ http
       });
       return r.end(JSON.stringify(plansInfo()));
     }
+    if (q.url === '/__ai-usage' && q.method === 'POST') {
+      aiDay.today = (await readBody(q)).today;
+      return r.end('{}');
+    }
+    if (q.url === '/api/admin/ai-usage') return r.end(JSON.stringify(aiUsageView()));
     if (q.url === '/__plan' && q.method === 'POST') {
       const b = await readBody(q);
       if (b.ai != null) plan.aiUsed = b.ai;

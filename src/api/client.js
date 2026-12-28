@@ -107,5 +107,6 @@ export const api = {
     planSettings: (b) => call('/admin/plans', 'PUT', b),
     proHistory: (id) => call('/admin/users/' + id + '/pro'),
     messages: () => call('/admin/messages'),
+    aiUsage: () => call('/admin/ai-usage'),
   },
 };

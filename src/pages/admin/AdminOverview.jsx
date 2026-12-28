@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import AiUsagePanel from './AiUsagePanel';
 import { STATUS_INFO, STATUS_ORDER, change, niceMax, overview, rs, rsShort } from './adminStats';
 
 const RANGES = [
@@ -342,6 +343,8 @@ export default function AdminOverview({ orders, onOpenOrders }) {
           </button>
         </div>
       </dl>
+
+      <AiUsagePanel />
 
       <RevenueChart s={s} days={days} />
 

@@ -32,7 +32,14 @@ function firstSeen(id) {
 }
 
 /** Turns the shop's lists into one list of notices. */
-export function toAlerts({ orders = [], messages = [], designs = [], users = [], ai = null }) {
+export function toAlerts({
+  orders = [],
+  messages = [],
+  designs = [],
+  users = [],
+  ai = null,
+  waitlist = [],
+}) {
   const now = Date.now(),
     list = [];
   // today's free AI allowance: once at 80%, once when it is used up
@@ -112,6 +119,17 @@ export function toAlerts({ orders = [], messages = [], designs = [], users = [],
         at: u.created_at,
         tab: 'users',
       });
+  // Founding 100 sign-ups from the last week
+  for (const w of waitlist)
+    if (w.created_at && now - new Date(w.created_at) < WEEK)
+      list.push({
+        id: 'w' + w.id,
+        kind: 'founding',
+        title: w.founding ? `Founding member #${w.place}` : `On the list: #${w.place}`,
+        sub: `${w.name} · ${w.contact}`,
+        at: w.created_at,
+        tab: 'founding',
+      });
   return list.filter((x) => x.at).sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
@@ -122,14 +140,15 @@ export default function useAdminAlerts(user) {
     known = useRef(null); // ids already shown, so a desktop notice pops up once per new thing
   const check = useCallback(async () => {
     const opt = (p) => p.catch(() => []);
-    const [orders, messages, designs, users, ai] = await Promise.all([
+    const [orders, messages, designs, users, ai, waitlist] = await Promise.all([
       opt(api.admin.orders()),
       admin ? opt(api.admin.messages()) : [],
       admin ? opt(api.admin.designs('pending')) : [],
       admin ? opt(api.admin.users()) : [],
       admin ? api.admin.aiUsage().catch(() => null) : null,
+      admin ? opt(api.admin.waitlist()) : [],
     ]);
-    const list = toAlerts({ orders, messages, designs, users, ai });
+    const list = toAlerts({ orders, messages, designs, users, ai, waitlist });
     // a desktop notice for what arrived since the last check, while the admin is in another tab
     if (
       known.current &&

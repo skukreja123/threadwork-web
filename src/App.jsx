@@ -12,6 +12,7 @@ import Designs from '@/pages/designs/DesignsPage';
 import HowItWorks from '@/pages/HowItWorksPage';
 import OpenDesignPage from '@/pages/OpenDesignPage';
 import ProPage from '@/pages/pro/ProPage';
+import FoundingPage from '@/pages/founding/FoundingPage';
 import Footer from '@/components/layout/Footer';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
 const Studio = lazy(() => import('@/pages/studio/StudioPage'));
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/how-it-works" element={<HowItWorks />} />
         <Route path="/open/:id" element={<OpenDesignPage />} />
         <Route path="/pro" element={<ProPage />} />
+        <Route path="/founding" element={<FoundingPage />} />
       </Routes>
       <Footer />
     </>

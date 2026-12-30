@@ -1045,6 +1045,55 @@ test("admin AI usage: a bar shows today's AI pictures against the free daily lim
   }
 });
 
+test('Founding 100: sign up with a WhatsApp number, get your place, keep it when signing up again, and the admin sees it', async ({
+  page,
+  request,
+}) => {
+  await request.post(MOCK + '/__waitlist', { data: { taken: 36 } });
+  try {
+    await page.goto('/founding');
+    await expect(page.getByRole('heading', { name: 'The Founding 100' })).toBeVisible();
+    await expect(page.locator('.fb-count')).toHaveText('36 of 100 spots taken, 64 left');
+    await expect(page.locator('.fb-btn.on')).toHaveCount(36);
+    await page.getByLabel('Your name').fill('Ayesha');
+    await page.getByLabel('Email or WhatsApp number').fill('0300 1234567');
+    await page.getByRole('button', { name: 'Save my spot' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Choose what you’d make first.');
+    await page.getByText('A society logo').click();
+    await page.getByLabel('Which society? (optional)').fill('Literary Society');
+    await page.getByRole('button', { name: 'Save my spot' }).click();
+    const done = page.getByRole('status').filter({ hasText: '#37' });
+    await expect(done).toContainText('You’re in');
+    await expect(page.locator('.fb-btn.mine')).toHaveCount(1);
+    await expect(
+      page.getByRole('link', { name: 'Send it to a friend on WhatsApp' })
+    ).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=.*founding/);
+    // the same number written another way keeps the same place
+    await page.getByRole('button', { name: 'Sign up someone else' }).click();
+    await page.getByLabel('Your name').fill('Ayesha again');
+    await page.getByLabel('Email or WhatsApp number').fill('+92 300 1234567');
+    await page.getByText('My name in Urdu').click();
+    await page.getByRole('button', { name: 'Save my spot' }).click();
+    await expect(page.getByRole('status').filter({ hasText: '#37' })).toContainText(
+      'You’re already in'
+    );
+
+    await logIn(page, 'admin');
+    await page.goto('/admin');
+    await page.getByRole('button', { name: /^Founding 100/ }).click();
+    await expect(page.locator('.fd-big')).toContainText('37 signed up');
+    const row = page.locator('.fd-table tr', { hasText: 'Ayesha' });
+    await expect(row).toContainText('+923001234567');
+    await expect(row).toContainText('A society logo · Literary Society');
+    await expect(row.getByRole('link', { name: '+923001234567' })).toHaveAttribute(
+      'href',
+      'https://wa.me/923001234567'
+    );
+  } finally {
+    await request.post(MOCK + '/__waitlist', { data: { taken: 0 } });
+  }
+});
+
 test('the studio offers trending colours: beige, sky blue, navy, olive and maroon', async ({
   page,
 }) => {

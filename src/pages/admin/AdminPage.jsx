@@ -11,6 +11,7 @@ import { DesignsTab } from './DesignsTab';
 import { PicksTab } from './PicksTab';
 import { MessagesTab } from './MessagesTab';
 import { ProTab } from './ProTab';
+import { FoundingTab } from './FoundingTab';
 import AlertsBell from './AlertsBell';
 import useAdminAlerts from './useAdminAlerts';
 
@@ -46,6 +47,7 @@ const TABS = [
   ['picks', 'Popular picks', true],
   ['users', 'Customers and staff', true],
   ['pro', 'Naqsh Pro', true],
+  ['founding', 'Founding 100', true],
   ['messages', 'Messages', true],
 ];
 /** The staff workbench: a rail on the left, the chosen page on the right. Staff see the overview and orders. */
@@ -148,6 +150,14 @@ function Portal({ user }) {
               <h2>Naqsh Pro</h2>
             </header>
             <ProTab onCustomers={() => setTab('users')} />
+          </>
+        )}
+        {tab === 'founding' && (
+          <>
+            <header className="atop">
+              <h2>Founding 100</h2>
+            </header>
+            <FoundingTab />
           </>
         )}
         {tab === 'messages' && (

@@ -11,6 +11,7 @@ const ICON = {
   order: 'Order',
   user: 'New',
   ai: 'AI',
+  founding: '100',
 };
 const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso)) / 60000);

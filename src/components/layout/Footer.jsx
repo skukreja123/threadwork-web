@@ -23,6 +23,9 @@ export default function Footer() {
               <button className="lnk" onClick={() => navigate('/#contact')}>
                 Contact
               </button>
+              <Link to="/founding" className="lnk">
+                Founding 100
+              </Link>
               <Link to="/about" className="lnk">
                 About
               </Link>

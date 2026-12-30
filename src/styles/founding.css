@@ -1,0 +1,264 @@
+/* ---------- the Founding 100 (/founding) ---------- */
+.fb-hero {
+  background: var(--mat);
+  color: #f4f5fa;
+}
+.fb-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 48px;
+  align-items: start;
+  padding-top: 64px;
+  padding-bottom: 80px;
+}
+.fb h1 {
+  margin: 0;
+  font: 800 clamp(3.2rem, 8vw, 6.6rem) / 0.88 var(--display);
+  color: #fff;
+}
+.fb-lead {
+  max-width: 36ch;
+  margin: 20px 0 28px;
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+.fb-lead a {
+  color: var(--chalk);
+}
+
+/* 100 buttons, as on a shirt placket: sewn on (taken) or an empty outline (free) */
+.fb-board {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: clamp(6px, 1.2vw, 10px);
+  max-width: 400px;
+}
+.fb-btn {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(244, 245, 250, 0.35);
+}
+.fb-btn.on {
+  border: 0;
+  /* four thread holes, then the button */
+  background:
+    radial-gradient(circle at 36% 36%, var(--indigo-deep) 0 9%, transparent 10%),
+    radial-gradient(circle at 64% 36%, var(--indigo-deep) 0 9%, transparent 10%),
+    radial-gradient(circle at 36% 64%, var(--indigo-deep) 0 9%, transparent 10%),
+    radial-gradient(circle at 64% 64%, var(--indigo-deep) 0 9%, transparent 10%),
+    radial-gradient(circle, var(--chalk) 0 62%, var(--chalk-deep) 64% 100%);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.fb-btn.mine {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fb-btn.on {
+    animation: fb-sew 0.35s var(--d) both cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  @keyframes fb-sew {
+    from {
+      transform: scale(0.2);
+      opacity: 0;
+    }
+  }
+}
+.fb-count {
+  margin: 18px 0 0;
+  font-size: 1.1rem;
+}
+.fb-count b {
+  color: var(--chalk);
+  font: 800 1.6rem var(--display);
+}
+.fb-gets {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  max-width: 46ch;
+  line-height: 1.45;
+}
+.fb-gets li {
+  padding-left: 18px;
+  border-left: 3px solid var(--chalk);
+}
+
+/* the form, on a paper card */
+.fb-card {
+  background: var(--surface);
+  color: var(--graphite);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.fb-card h2 {
+  margin: 0 0 14px;
+  font: 800 2.2rem/1 var(--display);
+}
+.fb-card form {
+  display: grid;
+  gap: 8px;
+}
+.fb-card label:not(.fb-chip) {
+  margin-top: 8px;
+  font-weight: 600;
+}
+.fb-card fieldset {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+.fb-card legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.fb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-chip {
+  position: relative;
+  margin: 0;
+  padding: 9px 14px;
+  border: 1.5px solid var(--seam);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fb-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.fb-chip.on {
+  border-color: var(--indigo);
+  background: var(--indigo);
+  color: #fff;
+}
+.fb-chip:focus-within {
+  outline: 3px solid var(--chalk-deep);
+  outline-offset: 2px;
+}
+.fb-card .btn {
+  margin-top: 14px;
+}
+.fb-small {
+  margin: 6px 0 0;
+}
+.fb-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+}
+
+/* after signing up: their number, large */
+.fb-done {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.fb-done-k {
+  margin: 0;
+  font-weight: 600;
+  color: var(--stone);
+}
+.fb-num {
+  margin: 0;
+  font: 800 6rem/0.9 var(--display);
+  color: var(--indigo);
+}
+.fb-done p {
+  margin: 0;
+  line-height: 1.5;
+}
+.fb-done-more {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .fb-in {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-top: 40px;
+    padding-bottom: 48px;
+  }
+  .fb-card {
+    padding: 22px;
+  }
+}
+
+/* admin: the Founding 100 tab */
+.fd-big {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+.fd-big b {
+  font: 800 1.6rem var(--display);
+}
+.fd-sum h3 {
+  margin: 18px 0 8px;
+  font-size: 1rem;
+}
+.fd-wants {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 520px;
+}
+.fd-wants li {
+  display: grid;
+  grid-template-columns: 150px 1fr 36px;
+  gap: 10px;
+  align-items: center;
+}
+.fd-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.fd-bar i {
+  display: block;
+  height: 100%;
+  background: var(--indigo);
+}
+.fd-wants b {
+  text-align: right;
+}
+.fd-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+}
+.fd-table {
+  overflow-x: auto;
+}
+.fd-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.fd-table th,
+.fd-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--seam);
+  text-align: left;
+  white-space: nowrap;
+}
+/* after the first 100: still on the list, not founding */
+.fd-table tr.fd-after td {
+  color: var(--stone);
+}
+.abell-kind.k-founding {
+  background: var(--chalk);
+  color: var(--indigo-deep);
+}

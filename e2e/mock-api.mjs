@@ -83,6 +83,7 @@ let last = null;
 
 // saved designs and the gallery: two ready designs to start with, made from the smile picture
 let lastPrompt = null;
+let lastTranslate = null;
 // popular picks: a few of the real ones, served from fixtures/picks like the API serves /picks
 const pick = (id, name, topic, kind, file, dark, position) => ({
   id,
@@ -480,6 +481,26 @@ http
       return r.end(JSON.stringify({ imageUrl: SMILE, remaining: limit - plan.aiUsed }));
     }
     if (q.url === '/__last-prompt') return r.end(JSON.stringify(lastPrompt));
+    // the translator: a name spelled by sound, words by meaning, with what each reads as
+    if (q.url === '/api/translate' && q.method === 'POST') {
+      const b = await readBody(q);
+      lastTranslate = b;
+      const ur = {
+        name: [
+          { text: 'علی', back: 'Ali' },
+          { text: 'عَلی', back: 'Ali (with a mark)' },
+        ],
+        phrase: [{ text: 'سکون', back: 'Peace, calm' }],
+      };
+      const options =
+        b.to === 'ur'
+          ? ur[b.mode]
+          : b.to === 'zh'
+            ? [{ text: '阿里', back: 'A-li' }]
+            : [{ text: b.text, back: b.text }];
+      return r.end(JSON.stringify({ options, left: 49 }));
+    }
+    if (q.url === '/__last-translate') return r.end(JSON.stringify(lastTranslate));
     if (q.url === '/api/auth/google' && q.method === 'POST') {
       let body = '';
       q.on('data', (c) => (body += c));

@@ -22,11 +22,91 @@ export const FONTS = [
     rtl: true,
     tall: true,
   },
+  // Lettering for other scripts, used when the translator writes in them. They show among the chips only while
+  // chosen, and their fonts load the first time they're needed (only the characters used are downloaded).
+  {
+    k: 'naskh',
+    name: 'عربي',
+    label: 'Arabic lettering',
+    family: 'Noto Naskh Arabic',
+    weight: 700,
+    rtl: true,
+    mid: true,
+    script: true,
+    load: () => import('@fontsource/noto-naskh-arabic/700.css'),
+  },
+  {
+    k: 'deva',
+    name: 'हिन्दी',
+    label: 'Hindi lettering',
+    family: 'Noto Sans Devanagari',
+    weight: 700,
+    mid: true,
+    script: true,
+    load: () => import('@fontsource/noto-sans-devanagari/700.css'),
+  },
+  {
+    k: 'beng',
+    name: 'বাংলা',
+    label: 'Bengali lettering',
+    family: 'Noto Sans Bengali',
+    weight: 700,
+    mid: true,
+    script: true,
+    load: () => import('@fontsource/noto-sans-bengali/700.css'),
+  },
+  {
+    k: 'sc',
+    name: '中文',
+    label: 'Chinese lettering',
+    family: 'Noto Sans SC',
+    weight: 700,
+    script: true,
+    load: () => import('@fontsource/noto-sans-sc/700.css'),
+  },
+  {
+    k: 'jp',
+    name: '日本語',
+    label: 'Japanese lettering',
+    family: 'Noto Sans JP',
+    weight: 700,
+    script: true,
+    load: () => import('@fontsource/noto-sans-jp/700.css'),
+  },
+  {
+    k: 'kr',
+    name: '한국어',
+    label: 'Korean lettering',
+    family: 'Noto Sans KR',
+    weight: 700,
+    script: true,
+    load: () => import('@fontsource/noto-sans-kr/700.css'),
+  },
+  {
+    k: 'noto',
+    name: 'Кириллица',
+    label: 'Cyrillic lettering',
+    family: 'Noto Sans',
+    weight: 700,
+    script: true,
+    load: () => import('@fontsource/noto-sans/700.css'),
+  },
 ];
+
+// letters beyond plain English (ş, é, ß, Cyrillic…) that a display face may not have: Noto Sans fills them in
+const loadFallback = () => import('@fontsource/noto-sans/700.css');
+/** Loads a lettering's font file (and the fallback for accented letters) before it is drawn or shown. */
+export async function loadFont(f, text = '') {
+  const jobs = [];
+  if (f && f.load) jobs.push(f.load());
+  if (/[^ -~\s]/.test(text) && !f?.rtl) jobs.push(loadFallback());
+  await Promise.all(jobs).catch(() => {});
+}
 export const TEXT_COLORS = ['#1b1b1f', '#ffffff', '#c8102e', '#1d2357', '#f3d64b', '#1f7a47'];
 export const MAX_TEXT = 40;
 
-const font = (f, px) => `${f.style || 'normal'} ${f.weight} ${px}px "${f.family}"`;
+const font = (f, px) =>
+  `${f.style || 'normal'} ${f.weight} ${px}px "${f.family}", "Noto Sans", sans-serif`;
 
 /**
  * Draws text as a transparent PNG, large enough to print sharp (about 220 px letters), trimmed to the ink.
@@ -41,6 +121,7 @@ export async function renderText({ value, font: fk, color, outline }) {
       .slice(0, 2)
       .map((l) => (f.upper ? l.toUpperCase() : l))
       .filter((l, i) => l.trim() || i === 0);
+  await loadFont(f, lines.join(' '));
   try {
     await document.fonts.load(font(f, px), lines.join(' ') || 'A');
   } catch {
@@ -49,9 +130,9 @@ export async function renderText({ value, font: fk, color, outline }) {
   const m = document.createElement('canvas').getContext('2d');
   m.font = font(f, px);
   // Nastaliq letters climb high and their tails hang low, so its lines need much more room
-  const lineH = px * (f.tall ? 1.9 : 1.12),
+  const lineH = px * (f.tall ? 1.9 : f.mid ? 1.5 : 1.12),
     stroke = outline ? Math.round(px * 0.09) : 0,
-    pad = Math.round(px * (f.tall ? 0.9 : 0.35)) + stroke,
+    pad = Math.round(px * (f.tall ? 0.9 : f.mid ? 0.5 : 0.35)) + stroke,
     w = Math.ceil(Math.max(1, ...lines.map((l) => m.measureText(l).width))) + pad * 2,
     h = Math.ceil(lineH * lines.length) + pad * 2,
     c = document.createElement('canvas');

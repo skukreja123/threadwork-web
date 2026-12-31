@@ -16,6 +16,9 @@
   overflow: hidden;
 }
 .mat-head {
+  /* above the preview: a tall 3D view or photo must never cover the Front/Back switch */
+  position: relative;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 14px 22px;
@@ -52,6 +55,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;

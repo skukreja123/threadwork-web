@@ -59,6 +59,8 @@ export const api = {
   products: () => call('/products'),
   message: (b) => call('/messages', 'POST', b),
   ai: (prompt) => call('/ai/generate', 'POST', { prompt }),
+  /** the studio's translator: { text, to, mode: 'name'|'phrase' } → { options: [{ text, back }], left } */
+  translate: (b) => call('/translate', 'POST', b),
   /** the signed-in user's plan: { plan, pro_until, ai: {used, limit}, designs: {used, limit} } (limit null: no limit) */
   plan: () => call('/me/plan'),
   /** public: { pro_price, free_ai, pro_ai, free_designs, pro_designs, jazzcash, easypaisa, pay_name } */

@@ -33,6 +33,7 @@ import { isDark, pickPng } from '@/lib/design/picks';
 import { buildMockup, previewImage, toBlob } from '@/lib/design/mockup';
 import { download, loadImg, printFile } from '@/lib/design/printSheet';
 import { ORDERS_OPEN } from '@/lib/plan';
+import DeliverySoon from './DeliverySoon';
 import { api, imgSrc, ownPath } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draft';
@@ -100,8 +101,9 @@ function Inner({ p, user, openLogin }) {
     [msg, setMsg] = useState('');
   // the delivery page has its own address (?step=delivery), so the browser's Back button returns to the design
   const [params, setParams] = useSearchParams(),
-    step = params.get('step') === 'delivery' ? 'checkout' : 'design',
-    setStep = (s) => setParams(s === 'checkout' ? { step: 'delivery' } : {}),
+    // while delivery is closed the same address shows "Delivery opens soon"
+    step = params.get('step') === 'delivery' ? (ORDERS_OPEN ? 'checkout' : 'soon') : 'design',
+    setStep = (s) => setParams(s === 'checkout' || s === 'soon' ? { step: 'delivery' } : {}),
     [f, setF] = useState({ name: '', phone: '', address: '', sizes: { M: 1 }, note: '' }),
     [done, setDone] = useState(null),
     [err, setErr] = useState('');
@@ -538,6 +540,15 @@ function Inner({ p, user, openLogin }) {
         </div>
       </div>
     );
+  if (step === 'soon')
+    return (
+      <DeliverySoon
+        onBack={() => {
+          setStep('design');
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   if (step === 'checkout') {
     // after a refresh the design comes back from the draft first; with nothing to order, go back to the studio
     if (restored === null) return <div className="wrap pad mu">Loading your design…</div>;
@@ -853,6 +864,8 @@ function Inner({ p, user, openLogin }) {
                     <TextPanel
                       layer={cur}
                       fabric={color}
+                      user={user}
+                      openLogin={openLogin}
                       disabled={full}
                       onAdd={(text, src) => add(src, { kind: 'text', text })}
                       onChange={(text, src) => put({ src, text })}
@@ -1132,15 +1145,13 @@ function Inner({ p, user, openLogin }) {
                 <span className="mu">Total</span>
                 <b>Rs. {price.toLocaleString()}</b>
               </div>
-              {ORDERS_OPEN ? (
-                <button className="btn" disabled={!has} onClick={() => setStep('checkout')}>
-                  Continue to delivery
-                </button>
-              ) : (
-                <p className="orders-soon">
-                  Shirt orders open soon. Design for free now, and save it to order later.
-                </p>
-              )}
+              <button
+                className="btn"
+                disabled={!has}
+                onClick={() => setStep(ORDERS_OPEN ? 'checkout' : 'soon')}
+              >
+                Continue to delivery
+              </button>
             </div>
           </>
         }

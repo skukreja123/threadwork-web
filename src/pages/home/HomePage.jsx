@@ -10,6 +10,7 @@ import Safe3D from '@/components/garment/Safe3D';
 import TopDesigns from './TopDesigns';
 import SnapTapWear from './SnapTapWear';
 import ProductCard from './ProductCard';
+import '@fontsource/noto-nastaliq-urdu/700';
 import { ORDERS_OPEN, rs } from '@/lib/plan';
 
 /* the little badge the hero shirt wears: thread-orange ring, indigo letters */
@@ -317,7 +318,7 @@ export default function Home() {
         <div className="swatch-pair">
           <figure className="fabric">
             <div className="sample print" aria-hidden="true">
-              TW
+              نقش
             </div>
             <figcaption>
               <b>Print</b>
@@ -326,7 +327,7 @@ export default function Home() {
           </figure>
           <figure className="fabric">
             <div className="sample emb" aria-hidden="true">
-              TW
+              نقش
             </div>
             <figcaption>
               <b>Embroidery</b>

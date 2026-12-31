@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import Flat from '@/components/garment/Flat';
 import { imgSrc } from '@/api/client';
 
 /** A garment card that leans toward the pointer, like picking a shirt off the rail. */
 export default function ProductCard({ p, open }) {
+  // the drawn garment shows until the photo arrives (the server can take a minute to wake)
+  const [shown, setShown] = useState(false);
   const tilt = (e) => {
     const r = e.currentTarget.getBoundingClientRect(),
       x = (e.clientX - r.left) / r.width - 0.5,
@@ -17,10 +20,14 @@ export default function ProductCard({ p, open }) {
   return (
     <button className="pcard" onClick={open} onPointerMove={tilt} onPointerLeave={reset}>
       <span className="pic">
-        {p.imageUrl ? (
-          <img src={imgSrc(p.imageUrl)} alt="" />
-        ) : (
-          <Flat pid={p.base} color={p.color} />
+        {!shown && <Flat pid={p.base} color={p.color} />}
+        {p.imageUrl && (
+          <img
+            src={imgSrc(p.imageUrl)}
+            alt=""
+            className={shown ? 'in' : 'wait'}
+            onLoad={() => setShown(true)}
+          />
         )}
       </span>
       <span className="meta">

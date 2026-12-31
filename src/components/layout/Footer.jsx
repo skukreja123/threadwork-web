@@ -29,6 +29,9 @@ export default function Footer() {
               <Link to="/about" className="lnk">
                 About
               </Link>
+              <Link to="/payment" className="lnk">
+                Payments
+              </Link>
             </nav>
           </div>
           <div className="foot-cta">

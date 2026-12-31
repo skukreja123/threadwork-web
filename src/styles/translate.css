@@ -1,0 +1,114 @@
+/* the translator in the studio's Text tool */
+.tr-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--navy, #1d2357);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tr-open span {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #f3d64b;
+  color: #141943;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+.tr-box {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 16px;
+  padding: 14px;
+  border: 2px dashed rgba(29, 35, 87, 0.25);
+  border-radius: 12px;
+  background: #fbfaf6;
+}
+.tr-box h3 {
+  margin: 0;
+  font: 800 1.3rem/1 var(--display);
+}
+.tr-box .hint {
+  margin: 0;
+}
+.tr-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.tr-row .lbl {
+  margin: 0;
+}
+.tr-row select {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid rgba(29, 35, 87, 0.25);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+.tr-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tr-mode .chip {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  text-align: left;
+  padding: 10px 12px;
+}
+.tr-mode small {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.tr-results ul {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.tr-opt {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(29, 35, 87, 0.2);
+  border-radius: 10px;
+  background: #fff;
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+}
+.tr-opt:hover,
+.tr-opt:focus-visible {
+  border-color: #1d2357;
+  box-shadow: 0 0 0 2px #f3d64b;
+}
+.tr-text {
+  font-size: 1.6rem;
+  line-height: 1.7;
+  color: #141943;
+}
+.tr-text:lang(ur),
+.tr-text:lang(pa) {
+  font-family: 'Noto Nastaliq Urdu', serif !important;
+  line-height: 2.2;
+}
+.tr-back {
+  font-size: 0.85rem;
+  color: var(--stone, #5a5f73);
+}

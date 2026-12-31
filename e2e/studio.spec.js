@@ -1070,3 +1070,57 @@ test('text in Urdu calligraphy: the Urdu lettering writes a name right to left a
   ).toHaveCount(1);
   await expect(page.getByLabel('Edit the selected text')).toHaveValue('علی');
 });
+
+test('translator: type a name in English, get it in Urdu and Chinese, pick one and put it on the shirt', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page.getByRole('button', { name: /^Text/ }).click();
+  await page.getByLabel('Your text').fill('Ali');
+  await page.getByRole('button', { name: 'Translate into another language' }).click();
+  // signed out, the translator asks to sign in first
+  await expect(page.getByRole('button', { name: 'Sign in to translate' })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem(
+      'tw-user',
+      JSON.stringify({ id: 'u1', name: 'Test', email: 't@example.com', role: 'CUSTOMER' })
+    );
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Text/ }).click();
+  await page.getByLabel('Your text').fill('Ali');
+  await page.getByRole('button', { name: 'Translate into another language' }).click();
+  await page.getByLabel('Into').selectOption('ur');
+  await page.getByRole('radio', { name: /A name/ }).click();
+  await page.getByRole('button', { name: 'Translate into Urdu' }).click();
+  const results = page.getByRole('status').filter({ hasText: 'Pick one' });
+  await expect(results.getByRole('button')).toHaveCount(2);
+  await expect(results).toContainText('Reads as: Ali');
+  await expect(results).toContainText('49 translations left today');
+  expect(await (await page.request.get('http://localhost:4010/__last-translate')).json()).toEqual({
+    text: 'Ali',
+    to: 'ur',
+    mode: 'name',
+  });
+  // choosing one writes it in the box, in Urdu calligraphy
+  await results.getByRole('button', { name: /علی Reads as: Ali$/ }).click();
+  await expect(page.getByLabel('Your text')).toHaveValue('علی');
+  await expect(page.getByRole('button', { name: 'Urdu calligraphy' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await page.getByRole('button', { name: 'Add text' }).click();
+  await expect(
+    page.getByRole('group', { name: 'Pictures on the front' }).getByRole('button')
+  ).toHaveCount(1);
+  // another language brings its own lettering, shown among the chips only while chosen
+  await page.getByLabel('Into').selectOption('zh');
+  await page.getByRole('button', { name: 'Translate into Chinese' }).click();
+  await page.getByRole('button', { name: /阿里/ }).click();
+  await expect(page.getByLabel('Edit the selected text')).toHaveValue('阿里');
+  await expect(page.getByRole('button', { name: 'Chinese lettering' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+});

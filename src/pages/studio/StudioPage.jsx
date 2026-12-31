@@ -864,6 +864,8 @@ function Inner({ p, user, openLogin }) {
                     <TextPanel
                       layer={cur}
                       fabric={color}
+                      user={user}
+                      openLogin={openLogin}
                       disabled={full}
                       onAdd={(text, src) => add(src, { kind: 'text', text })}
                       onChange={(text, src) => put({ src, text })}

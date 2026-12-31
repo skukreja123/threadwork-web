@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { FONTS, MAX_TEXT, TEXT_COLORS, outlineFor, renderText } from '@/lib/design/textArt';
+import {
+  FONTS,
+  MAX_TEXT,
+  TEXT_COLORS,
+  loadFont,
+  outlineFor,
+  renderText,
+} from '@/lib/design/textArt';
+import TranslateBox from './TranslateBox';
 
 const blank = (fabric) => ({
   value: '',
@@ -12,7 +20,7 @@ const blank = (fabric) => ({
  * Text on the garment: names, numbers, short lines. With a text picture selected, changes show on it as you type;
  * otherwise "Add text" puts the text on as a new picture.
  */
-export default function TextPanel({ layer, fabric, onAdd, onChange, disabled }) {
+export default function TextPanel({ layer, fabric, onAdd, onChange, disabled, user, openLogin }) {
   const editing = layer && layer.kind === 'text' ? layer : null,
     [spec, setSpec] = useState(() => (editing ? editing.text : blank(fabric))),
     [busy, setBusy] = useState(false),
@@ -36,6 +44,11 @@ export default function TextPanel({ layer, fabric, onAdd, onChange, disabled }) 
     }, 250);
     return () => clearTimeout(t);
   }, [spec]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a script's lettering loads when it's chosen, so its chip and the drawing show the right letters
+  useEffect(() => {
+    loadFont(FONTS.find((f) => f.k === spec.font));
+  }, [spec.font]);
 
   const set = (k, v) => setSpec((s) => ({ ...s, [k]: v }));
   const add = async () => {
@@ -62,6 +75,23 @@ export default function TextPanel({ layer, fabric, onAdd, onChange, disabled }) 
       <p className="hint small">
         Up to {MAX_TEXT} characters on two lines. {spec.value.length}/{MAX_TEXT}
       </p>
+      <TranslateBox
+        value={spec.value}
+        user={user}
+        openLogin={openLogin}
+        onPick={(text, lang) =>
+          setSpec((s) => ({
+            ...s,
+            value: text.slice(0, MAX_TEXT),
+            // a script needs its own lettering; Latin-letter languages keep the chosen one unless it was a script
+            font:
+              lang.font ||
+              (FONTS.find((f) => f.k === s.font)?.rtl || FONTS.find((f) => f.k === s.font)?.script
+                ? 'clean'
+                : s.font),
+          }))
+        }
+      />
       {spec.font === 'urdu' && (
         <p className="hint small">
           Type in Urdu letters for calligraphy. On a phone, add the Urdu keyboard; on a computer,
@@ -69,15 +99,15 @@ export default function TextPanel({ layer, fabric, onAdd, onChange, disabled }) 
         </p>
       )}
       <div className="fonts" role="group" aria-label="Lettering">
-        {FONTS.map((f) => (
+        {FONTS.filter((f) => !f.script || f.k === spec.font).map((f) => (
           <button
             key={f.k}
             className={'font-chip' + (spec.font === f.k ? ' on' : '')}
             aria-pressed={spec.font === f.k}
             aria-label={f.label}
-            lang={f.rtl ? 'ur' : undefined}
+            lang={f.k === 'urdu' ? 'ur' : undefined}
             style={{
-              fontFamily: `"${f.family}"`,
+              fontFamily: `"${f.family}", "Noto Sans", sans-serif`,
               fontWeight: f.weight,
               fontStyle: f.style || 'normal',
             }}

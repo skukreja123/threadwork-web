@@ -113,6 +113,16 @@
   }
 }
 /* under the buttons: what's new, a jump to the Snap it section */
+.hero-news {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.hero-news .hero-new {
+  margin-top: 0;
+  text-decoration: none;
+}
 .hero-new {
   display: inline-flex;
   align-items: center;

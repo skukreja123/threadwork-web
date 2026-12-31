@@ -208,9 +208,14 @@ export default function Home() {
                 How it works
               </Link>
             </div>
-            <button className="hero-new" onClick={() => go('snap')}>
-              <span>New</span> Take a design from any photo
-            </button>
+            <div className="hero-news">
+              <button className="hero-new" onClick={() => go('snap')}>
+                <span>New</span> Take a design from any photo
+              </button>
+              <Link className="hero-new" to="/founding">
+                <span>Founding 100</span> A month of Pro free for our first 100
+              </Link>
+            </div>
           </div>
           <div className="hero-stage">
             {/* three.js arrives after the page is on screen; until then, or without 3D, the flat drawing shows */}

@@ -110,5 +110,11 @@ export const api = {
     proHistory: (id) => call('/admin/users/' + id + '/pro'),
     messages: () => call('/admin/messages'),
     aiUsage: () => call('/admin/ai-usage'),
+    waitlist: () => call('/admin/waitlist'),
+  },
+  // the Founding 100: public sign-up and counter
+  waitlist: {
+    count: () => call('/waitlist/count'),
+    join: (b) => call('/waitlist', 'POST', b),
   },
 };

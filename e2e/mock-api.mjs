@@ -156,6 +156,16 @@ const view = (d) => ({ ...d, mine: d.owner === 'me' });
 const plan = { plan: 'free', pro_until: null, aiUsed: 0, designLimit: null, clean: 0 };
 // AI pictures drawn today across the shop, for the admin's usage bar. POST /__ai-usage {today} sets it for a test.
 const aiDay = { today: 0 };
+// the Founding 100: sign-ups in order (POST /__waitlist {taken} pre-fills a number of them for a test)
+const waitlist = [];
+const normContact = (c) => {
+  c = String(c || '').trim();
+  if (c.includes('@'))
+    return /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(c.toLowerCase()) ? c.toLowerCase() : null;
+  const d = c.replace(/[\s\-().+]/g, '');
+  if (!/^\d{10,15}$/.test(d)) return null;
+  return d.length === 11 && d.startsWith('03') ? '+92' + d.slice(1) : '+' + d;
+};
 const aiUsageView = () => {
   const now = new Date(),
     day = (k) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - k));
@@ -374,6 +384,64 @@ http
       return r.end('{}');
     }
     if (q.url === '/api/admin/ai-usage') return r.end(JSON.stringify(aiUsageView()));
+    if (q.url === '/__waitlist' && q.method === 'POST') {
+      const { taken } = await readBody(q);
+      waitlist.length = 0;
+      for (let i = 0; i < taken; i++)
+        waitlist.push({
+          id: i + 1,
+          name: 'Person ' + (i + 1),
+          contact: `p${i + 1}@example.com`,
+          wants: ['name', 'society', 'own'][i % 3],
+          society: null,
+          created_at: new Date().toISOString(),
+        });
+      return r.end('{}');
+    }
+    if (q.url === '/api/waitlist/count')
+      return r.end(JSON.stringify({ taken: waitlist.length, total: 100 }));
+    if (q.url === '/api/waitlist' && q.method === 'POST') {
+      const b = await readBody(q),
+        contact = normContact(b.contact);
+      if (!contact) {
+        r.statusCode = 400;
+        return r.end(JSON.stringify({ error: 'Enter an email address or a WhatsApp number.' }));
+      }
+      let e = waitlist.find((x) => x.contact === contact),
+        already = !!e;
+      if (!e) {
+        e = {
+          id: waitlist.length + 1,
+          name: b.name,
+          contact,
+          wants: b.wants,
+          society: b.wants === 'society' ? b.society || null : null,
+          created_at: new Date().toISOString(),
+        };
+        waitlist.push(e);
+      }
+      const place = waitlist.indexOf(e) + 1;
+      return r.end(
+        JSON.stringify({
+          place,
+          founding: place <= 100,
+          already,
+          taken: waitlist.length,
+          total: 100,
+        })
+      );
+    }
+    if (q.url === '/api/admin/waitlist')
+      return r.end(
+        JSON.stringify(
+          waitlist.map((x, i) => ({
+            ...x,
+            place: i + 1,
+            founding: i < 100,
+            kind: x.contact.includes('@') ? 'email' : 'whatsapp',
+          }))
+        )
+      );
     if (q.url === '/__plan' && q.method === 'POST') {
       const b = await readBody(q);
       if (b.ai != null) plan.aiUsed = b.ai;

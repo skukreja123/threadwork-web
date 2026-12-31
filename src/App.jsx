@@ -12,6 +12,7 @@ import Designs from '@/pages/designs/DesignsPage';
 import HowItWorks from '@/pages/HowItWorksPage';
 import OpenDesignPage from '@/pages/OpenDesignPage';
 import ProPage from '@/pages/pro/ProPage';
+import FoundingPage from '@/pages/founding/FoundingPage';
 import PaymentSoonPage from '@/pages/PaymentSoonPage';
 import Footer from '@/components/layout/Footer';
 import WhatsAppButton from '@/components/layout/WhatsAppButton';
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/how-it-works" element={<HowItWorks />} />
         <Route path="/open/:id" element={<OpenDesignPage />} />
         <Route path="/pro" element={<ProPage />} />
+        <Route path="/founding" element={<FoundingPage />} />
         <Route path="/payment" element={<PaymentSoonPage />} />
       </Routes>
       <Footer />

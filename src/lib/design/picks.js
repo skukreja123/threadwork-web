@@ -6,7 +6,7 @@ import { imgSrc } from '@/api/client';
 */
 
 /** The studio's tabs, in order. The server allows the same list. */
-export const TOPICS = ['Smileys', 'Cute', 'Flowers', 'Sporty', 'Outdoors', 'Words', 'Other'];
+export const TOPICS = ['Urdu', 'Desi', 'Smileys', 'Cute', 'Flowers', 'Sporty', 'Outdoors', 'Words', 'Other'];
 
 /** True for a dark fabric colour (#rrggbb), where dark outlines would disappear. */
 export function isDark(hex) {

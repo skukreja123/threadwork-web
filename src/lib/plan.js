@@ -39,8 +39,12 @@ export function plansFrom(info) {
 /** "Rs. 1,797" */
 export const rs = (n) => 'Rs. ' + Number(n).toLocaleString('en-PK');
 
-/** Shirt orders and delivery: closed until VITE_ORDERS_OPEN is "true". The studio stays free to use. */
-export const ORDERS_OPEN = import.meta.env.VITE_ORDERS_OPEN === 'true';
+/**
+ * Shirt orders and delivery: closed until VITE_DELIVERY_OPEN is "true". The studio stays free to use, and while
+ * closed "Continue to delivery" opens a "Delivery opens soon" page. (Renamed from VITE_ORDERS_OPEN, so a site that
+ * still has the old setting stays closed until delivery is switched on on purpose.)
+ */
+export const ORDERS_OPEN = import.meta.env.VITE_DELIVERY_OPEN === 'true';
 
 /** "3 of 10 left", or null when there is no limit. */
 export const left = (u) => (u && u.limit != null ? Math.max(0, u.limit - u.used) : null);

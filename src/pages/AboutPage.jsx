@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import '@fontsource/noto-nastaliq-urdu/700';
 import { useNavigate } from 'react-router-dom';
 import Flat from '@/components/garment/Flat';
 import { api, imgSrc } from '@/api/client';
@@ -100,7 +101,19 @@ export default function About() {
             Naqsh is a custom apparel studio where you can choose a garment, place your art, and
             select print or embroidery.
           </p>
-          <p className="about-placeholder">[Your story here — share what inspired Naqsh.]</p>
+          <p>
+            <span className="about-ur" lang="ur">
+              نقش
+            </span>{' '}
+            (naqsh) means a mark, an imprint: a design that stays. Getting a custom shirt here
+            usually means sending a picture on WhatsApp, guessing how it will look and waiting a
+            week to find out.
+          </p>
+          <p>
+            Naqsh is built so you see it first. Your name in Nastaliq, your society’s logo, one
+            flower from a truck-art panel: on the shirt, turned round, before a single stitch.
+          </p>
+          <p className="about-sign">Sahil Kukreja, founder</p>
         </div>
         <div className="about-product box">
           <div className="row c" role="group" aria-label="Product photo side">
@@ -120,8 +133,9 @@ export default function About() {
             </button>
           </div>
           <div className="about-product-stage">
+            {/* while the server wakes, the drawn shirt stands in for the photo */}
             {product === undefined ? (
-              <p className="hint">Loading a product preview…</p>
+              <Flat pid="tee" color={COLORS[1]} side={side} />
             ) : product?.[side === 'front' ? 'imageUrl' : 'backImageUrl'] ? (
               <img
                 src={imgSrc(product[side === 'front' ? 'imageUrl' : 'backImageUrl'])}

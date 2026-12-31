@@ -13,6 +13,7 @@ import HowItWorks from '@/pages/HowItWorksPage';
 import OpenDesignPage from '@/pages/OpenDesignPage';
 import ProPage from '@/pages/pro/ProPage';
 import Footer from '@/components/layout/Footer';
+import WhatsAppButton from '@/components/layout/WhatsAppButton';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
 const Studio = lazy(() => import('@/pages/studio/StudioPage'));
 const Admin = lazy(() => import('@/pages/admin/AdminPage'));
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="/pro" element={<ProPage />} />
       </Routes>
       <Footer />
+      <WhatsAppButton />
     </>
   );
 }

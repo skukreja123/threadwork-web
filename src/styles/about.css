@@ -34,9 +34,15 @@
   max-width: 50ch;
   font-size: 1.1rem;
 }
-.about-placeholder {
+.about-ur {
+  font:
+    700 1.35em/1 'Noto Nastaliq Urdu',
+    serif;
+  color: var(--navy, #1d2357);
+}
+.about-sign {
   color: var(--stone);
-  font-style: italic;
+  font-weight: 600;
 }
 .about-product {
   display: grid;

@@ -32,7 +32,7 @@ export default defineConfig({
         VITE_API_URL: API,
         VITE_GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
         // the order flow is tested too, so the tests build with shirt orders open
-        VITE_ORDERS_OPEN: 'true',
+        VITE_DELIVERY_OPEN: 'true',
       },
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

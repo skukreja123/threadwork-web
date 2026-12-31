@@ -1124,3 +1124,28 @@ test('translator: type a name in English, get it in Urdu and Chinese, pick one a
     'true'
   );
 });
+
+test('payments: the footer opens a page that says payments open soon, with the way back to designing', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Footer navigation' })
+    .getByRole('link', { name: 'Payments' })
+    .click();
+  await expect(page).toHaveURL(/\/payment$/);
+  await expect(page.getByRole('heading', { name: 'Payments open soon' })).toBeVisible();
+  await page.getByRole('link', { name: 'Start designing' }).first().click();
+  await expect(page).toHaveURL(/\/#collection$/);
+});
+
+test('the Front and Back switch stays clickable above the preview on a short desktop screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.goto('/design/p-tee');
+  const side = page.getByRole('group', { name: 'Side of the garment' });
+  await side.getByRole('button', { name: 'Back' }).click({ timeout: 5000 });
+  await expect(side.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-pressed', 'true');
+  await side.getByRole('button', { name: 'Front' }).click({ timeout: 5000 });
+});

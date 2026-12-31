@@ -12,6 +12,7 @@ import Designs from '@/pages/designs/DesignsPage';
 import HowItWorks from '@/pages/HowItWorksPage';
 import OpenDesignPage from '@/pages/OpenDesignPage';
 import ProPage from '@/pages/pro/ProPage';
+import PaymentSoonPage from '@/pages/PaymentSoonPage';
 import Footer from '@/components/layout/Footer';
 import WhatsAppButton from '@/components/layout/WhatsAppButton';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/how-it-works" element={<HowItWorks />} />
         <Route path="/open/:id" element={<OpenDesignPage />} />
         <Route path="/pro" element={<ProPage />} />
+        <Route path="/payment" element={<PaymentSoonPage />} />
       </Routes>
       <Footer />
       <WhatsAppButton />

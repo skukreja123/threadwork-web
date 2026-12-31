@@ -30,4 +30,5 @@
 @import './pro.css'; /* the Naqsh Pro page and admin Pro settings */
 @import './translate.css'; /* studio: the translator in the Text tool */
 @import './delivery-soon.css'; /* studio: delivery opens soon */
+@import './payment-soon.css'; /* /payment: payments open soon */
 @import './whatsapp.css'; /* the floating WhatsApp button */

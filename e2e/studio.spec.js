@@ -1149,3 +1149,21 @@ test('the Front and Back switch stays clickable above the preview on a short des
   await expect(side.getByRole('button', { name: 'Back' })).toHaveAttribute('aria-pressed', 'true');
   await side.getByRole('button', { name: 'Front' }).click({ timeout: 5000 });
 });
+
+test('the studio always opens with the real product photo as the big view', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tw-3d', 'force'));
+  await page.route('**/api/products', async (route) => {
+    const list = await (await route.fetch()).json();
+    list.find((p) => p.id === 'p-tee').imageUrl = '/uploads/tee.jpg';
+    await route.fulfill({ json: list });
+  });
+  await page.route('**/uploads/tee.jpg', (route) =>
+    route.fulfill({ path: path.join(here, 'fixtures', 'scene.jpg') })
+  );
+  await page.goto('/design/p-tee');
+  await expect(page.locator('.views')).toHaveClass(/main-photo/);
+  await page.getByRole('button', { name: 'Show 3D larger' }).click();
+  await expect(page.locator('.views')).toHaveClass(/main-3d/);
+  await page.reload();
+  await expect(page.locator('.views')).toHaveClass(/main-photo/);
+});

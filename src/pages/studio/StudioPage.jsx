@@ -221,10 +221,17 @@ function Inner({ p, user, openLogin }) {
     photoOf = (side) => (side === 'back' ? p.backImageUrl : p.imageUrl),
     photo = photoOf(view),
     photoSleeve = photo && manualFit(photo)?.sl; // the sleeves in the product photo being shown
+  // the real product photo is the big view whenever a product opens; the 3D view stays one click away
+  const photoFirstFor = useRef(null);
   useEffect(() => {
+    if (photo && photoFirstFor.current !== p.id) {
+      photoFirstFor.current = p.id;
+      setMain('photo');
+      return;
+    }
     if (!photo && main === 'photo') setMain('3d');
     else if (photo && no3d && main !== 'photo') setMain('photo');
-  }, [photo, main, no3d]);
+  }, [photo, main, no3d, p.id]);
 
   const [pick, setPick] = useState(null), // a photo of a garment to take a design from
     [pickMode, setPickMode] = useState(null), // how From a photo opens: null (it decides) or 'shape'

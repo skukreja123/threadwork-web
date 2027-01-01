@@ -41,7 +41,8 @@ import { useHistory } from '@/hooks/useHistory';
 import usePixels from '@/hooks/usePixels';
 import useEmbroideryCheck from './useEmbroideryCheck';
 import Icon from './SourceIcon';
-import { EMPTY, MAX_LAYERS, MIN_SIZE, asLayers, newId, sizeFor } from './layers';
+import { EMPTY, MAX_LAYERS, MIN_SIZE, asLayers, newId, sizeFor, textSpot } from './layers';
+import { anatomy, designBox, neckOf } from '@/lib/garment/drawing';
 import FabricLoader from '@/components/FabricLoader';
 
 export default function Studio() {
@@ -261,7 +262,7 @@ function Inner({ p, user, openLogin }) {
   };
   const full = layers.length >= MAX_LAYERS;
   /** A new picture goes on as a new layer, at the first placement that's still free. */
-  const add = (src, extra = null) => {
+  const add = (src, extra = null, spot = null) => {
     if (!extra) setGallery((g) => [src, ...g.filter((x) => x !== src)].slice(0, 8)); // text isn't a picture to reuse
     if (full) {
       setMsg(`A side holds up to ${MAX_LAYERS} pictures. Remove one to add another.`);
@@ -269,19 +270,48 @@ function Inner({ p, user, openLogin }) {
     }
     hist.checkpoint();
     const taken = new Set(layers.map((l) => l.zone)),
-      z =
-        zones.find((x) => (x.k === 'Center chest' || x.k === 'Upper back') && !taken.has(x.k)) ||
-        zones.find((x) => !taken.has(x.k)) ||
-        zones[0],
+      z = spot
+        ? { k: spot.zone, x: spot.x, y: spot.y }
+        : zones.find((x) => (x.k === 'Center chest' || x.k === 'Upper back') && !taken.has(x.k)) ||
+          zones.find((x) => !taken.has(x.k)) ||
+          zones[0],
       id = newId();
     setDesigns((d) => ({
       ...d,
       [view]: [
         ...d[view],
-        { id, src, x: z.x, y: z.y, size: sizeFor(z.k), mode: 'print', zone: z.k, ...extra },
+        {
+          id,
+          src,
+          x: z.x,
+          y: z.y,
+          size: spot ? spot.size : sizeFor(z.k),
+          mode: 'print',
+          zone: z.k,
+          ...extra,
+        },
       ],
     }));
     setSel((s) => ({ ...s, [view]: id }));
+  };
+  /** New text: under (or above) the side's main picture when there is one, else the next free spot. */
+  const addText = async (src, text) => {
+    let spot = null;
+    if (layers.length && !full) {
+      try {
+        const A = anatomy(pid, pid === 'hoodie' ? 'full' : sl),
+          n = neckOf(A.d),
+          top = view === 'front' ? (n.y0 + n.qy) / 2 + 16 : n.y0 + 20,
+          [ti, ...ims] = await Promise.all([loadImg(src), ...layers.map((l) => loadImg(l.src))]),
+          pics = layers
+            .map((l, i) => ims[i] && { x: l.x, y: l.y, ...designBox(ims[i], l.size) })
+            .filter(Boolean);
+        if (ti) spot = textSpot(pics, ti.width / ti.height, top, A.hem - 12);
+      } catch {
+        spot = null;
+      }
+    }
+    add(src, { kind: 'text', text }, spot);
   };
   /** A picture from the gallery swaps the edited layer's picture, or goes on as a new layer. */
   /** A recent picture: replaces the selected one, or goes on as a new picture. */
@@ -837,10 +867,8 @@ function Inner({ p, user, openLogin }) {
                       }}
                     />
                     <Icon k="photo" />
-                    <b>
-                      From a photo <span className="new-badge">New</span>
-                    </b>
-                    <span>Tap a print to take it, or a logo or subject</span>
+                    <b>From a photo</b>
+                    <span>Cut out a logo, a pet or a person</span>
                   </label>
                   <button
                     className={'source' + (source === 'text' ? ' on' : '')}
@@ -860,6 +888,35 @@ function Inner({ p, user, openLogin }) {
                     <b>Draw with AI</b>
                     <span>Describe it in words</span>
                   </button>
+                  <label className={'source wide' + (full ? ' off' : '')}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={full}
+                      aria-label="One shape: take one flower or motif from a photo of any print"
+                      onChange={async (e) => {
+                        const fl = e.target.files[0];
+                        if (fl)
+                          try {
+                            setMsg('');
+                            setSource(null);
+                            setPickMode('shape');
+                            setPick(await fileToDataUrl(fl));
+                          } catch (er) {
+                            setMsg(er.message);
+                          }
+                        e.target.value = '';
+                      }}
+                    />
+                    <Icon k="shape" />
+                    <b>
+                      One shape <span className="new-badge">New</span>
+                    </b>
+                    <span>
+                      Photograph a dupatta, cushion or mug, tap one flower or motif, and it goes on
+                      your shirt
+                    </span>
+                  </label>
                 </div>
                 {full && (
                   <p className="hint small">
@@ -875,7 +932,7 @@ function Inner({ p, user, openLogin }) {
                       user={user}
                       openLogin={openLogin}
                       disabled={full}
-                      onAdd={(text, src) => add(src, { kind: 'text', text })}
+                      onAdd={(text, src) => addText(src, text)}
                       onChange={(text, src) => put({ src, text })}
                     />
                   </div>

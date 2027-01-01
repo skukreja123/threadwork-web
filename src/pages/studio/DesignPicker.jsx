@@ -545,7 +545,7 @@ const MIN = 0.03;
 const MODES = [
   ['subject', 'Main subject', 'Keeps the animal, person or object and drops the background.'],
   ['cloth', 'Design on clothing', 'Removes the garment’s fabric, folds and shadows included.'],
-  ['shape', 'One shape', 'Tap a shape to keep just it, like one leaf from a pattern.'],
+  ['shape', 'One shape', 'Tap a shape to keep just it, like one flower from a dupatta print.'],
   ['all', 'Whole area', 'Keeps everything inside the box.'],
 ];
 const TAP = 0.012; // a press that moves less than this (share of the photo) is a tap, not a drag
@@ -887,7 +887,7 @@ export default function DesignPicker({ src, onUse, onClose, startMode = null }) 
             <b>New:</b>{' '}
             {mode === 'shape'
               ? 'tap the part you want on the photo, like one leaf from a pattern. Draw around it to keep the tap from spreading.'
-              : 'choose One shape and tap the part you want, like one leaf from a pattern.'}
+              : 'choose One shape and tap the part you want, like one flower from a dupatta print.'}
             <button
               type="button"
               className="textbtn"

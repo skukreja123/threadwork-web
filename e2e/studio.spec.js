@@ -685,7 +685,7 @@ test('homepage Snap it, Tap it, Wear it: a photo chosen there opens in the studi
   await pk.getByRole('button', { name: 'Cancel' }).click();
   // the studio's card says it's new, and the tip doesn't come back
   await expect(
-    page.locator('label.source', { hasText: 'From a photo' }).getByText('New')
+    page.locator('label.source', { hasText: 'One shape' }).getByText('New')
   ).toBeVisible();
   await page
     .locator('label.source', { hasText: 'From a photo' })
@@ -1245,4 +1245,57 @@ test('a link at the bottom of a page opens the next page at its top', async ({ p
   await about.click();
   await expect(page).toHaveURL(/\/about$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('new text goes under the main picture, like a caption, instead of on top of it', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page.getByRole('tab', { name: 'Smileys' }).click();
+  await page.getByRole('button', { name: /Add Line smile/ }).click();
+  await expect(page.getByRole('button', { name: 'Select picture 1, Center chest' })).toBeVisible();
+  await page.getByRole('button', { name: /^Text/ }).click();
+  await page.getByLabel('Your text').fill('Eid Mubarak');
+  await page.getByRole('button', { name: 'Add text' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Select picture 2, Under the picture' })
+  ).toBeVisible();
+  // on an empty side, text still starts in the middle
+  await page
+    .getByRole('group', { name: 'Side of the garment' })
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await page.getByLabel('Your text').fill('KHAN');
+  await page.getByRole('button', { name: 'Add text' }).click();
+  await expect(page.getByRole('button', { name: 'Select picture 1, Upper back' })).toBeVisible();
+});
+
+test('the AI panel says which side the picture went on, even after turning the garment', async ({
+  page,
+}) => {
+  await logIn(page);
+  await page.goto('/design/p-tee');
+  await page.getByRole('button', { name: /Draw with AI/ }).click();
+  await page.getByLabel('Describe the picture').fill('A tiger');
+  await page.getByRole('button', { name: 'Draw it' }).click();
+  await expect(page.getByText('Added to the front')).toBeVisible({ timeout: 15000 });
+  await page
+    .getByRole('group', { name: 'Side of the garment' })
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page.getByText('Added to the back')).toHaveCount(0);
+});
+
+test('One shape has its own button and opens the photo tool ready to tap one motif', async ({
+  page,
+}) => {
+  await page.goto('/design/p-tee');
+  await page
+    .locator('label.source.wide', { hasText: 'One shape' })
+    .locator('input')
+    .setInputFiles(path.join(here, 'fixtures', 'scene.jpg'));
+  await expect(page.locator('.picker').getByRole('button', { name: /One shape/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
 });

@@ -376,6 +376,11 @@ export const colourPhotoFitted = (url, hex) => {
 };
 /** The photo other colours are dyed from: the black one, with the main photo's fit. */
 export const dyeSource = (url) => colourPhotoFitted(url, '#1b1b1f');
+/**
+ * The white photo of the same shot, when there is one: it tells fabric from hair when dyeing the black photo. Dark
+ * hair against a black hoodie looks like the hoodie; against the white one it stands out.
+ */
+export const dyeGuide = (url) => colourPhoto(url, '#ffffff');
 export const withColourPhoto = (url, key, path) => {
   const ps = params(url);
   if (path) ps.set(key, path.split('#')[0]);
@@ -566,7 +571,7 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
  * The product photo with the garment dyed another colour. Folds, seams and shadows come from the photo's
  * own light, measured against the garment's average brightness, so the new colour looks like real fabric.
  */
-export function recolorPhoto(img, f, hex) {
+export function recolorPhoto(img, f, hex, guide = null) {
   if (f && f.manual && !f.mask && f.dyeMask) f = { ...f, mask: f.dyeMask, color: f.dyeColor };
   if (!f || !f.ok || !f.color) return null;
   const target = hexRgb(hex),
@@ -589,10 +594,30 @@ export function recolorPhoto(img, f, hex) {
   mg.filter = 'blur(' + Math.max(1, W / 320) * 2 + 'px)';
   mg.drawImage(f.mask, 0, 0, W, H);
   const coarse = mg.getImageData(0, 0, W, H).data;
+  // the white photo, when given: fabric there is light and grey; hair, skin and trousers are not
+  let gd = null;
+  if (guide) {
+    const gc = document.createElement('canvas');
+    gc.width = W;
+    gc.height = H;
+    const gg = gc.getContext('2d', { willReadFrequently: true });
+    gg.drawImage(guide, 0, 0, W, H);
+    gd = gg.getImageData(0, 0, W, H).data;
+  }
+  const cloth = (i) => {
+    if (!gd) return 1;
+    const r = gd[i],
+      gr = gd[i + 1],
+      b = gd[i + 2],
+      l = 0.299 * r + 0.587 * gr + 0.114 * b,
+      chroma = Math.max(r, gr, b) - Math.min(r, gr, b);
+    return Math.min(1, Math.max(0, (l - 92) / 28)) * Math.min(1, Math.max(0, (36 - chroma) / 12));
+  };
   const bgAt = bgModel(p, W, H),
     alpha = new Float32Array(W * H),
     // with a fit marked by hand, only between the collar and the hem: hair and trousers the colour of the shirt stay
-    y0 = f.manual ? Math.max(0, Math.floor(f.top - H * 0.035)) : 0,
+    // (with the white photo as a guide, hair is told apart anyway, so a hood above the collar is dyed too)
+    y0 = f.manual && !gd ? Math.max(0, Math.floor(f.top - H * 0.035)) : 0,
     y1 = f.manual && f.hemY ? Math.min(H, Math.ceil(f.hemY + H * 0.012)) : H;
   let ySum = 0,
     yN = 0;
@@ -614,7 +639,8 @@ export function recolorPhoto(img, f, hex) {
           Math.min(1, Math.max(0, (70 - dy) / 14)) *
           (firm
             ? Math.min(1, Math.max(0, (bd - 1) / 4))
-            : Math.min(1, Math.max(0, (bd - 7) / 8)) * (coarse[i + 3] / 255));
+            : Math.min(1, Math.max(0, (bd - 7) / 8)) * (coarse[i + 3] / 255)) *
+          cloth(i);
       alpha[k] = a;
       if (a > 0.95) {
         ySum += 0.2126 * toLin(p[i]) + 0.7152 * toLin(p[i + 1]) + 0.0722 * toLin(p[i + 2]);
@@ -689,9 +715,11 @@ export async function photoMockup({ photo, pid, sleeve, color, layers }) {
     url = alt || dye || photo,
     img = await loadImg(imgSrc(url).split('#')[0]);
   if (!img) return null;
+  const gsrc = dye && dyeGuide(photo),
+    guide = gsrc ? await loadImg(imgSrc(gsrc)) : null;
   const sl = pid === 'hoodie' ? 'full' : sleeve,
     f = fitPhoto(img, pid, sl, url),
-    shown = !alt && color ? recolorPhoto(img, f, color) || img : img,
+    shown = !alt && color ? recolorPhoto(img, f, color, guide) || img : img,
     imgs = {};
   for (const l of layers) if (l.src && !imgs[l.src]) imgs[l.src] = await loadImg(l.src);
   const c = document.createElement('canvas');
@@ -819,8 +847,13 @@ export default function PhotoStage(props) {
   if (alt) return <PhotoView {...props} key={alt} photo={imgSrc(alt)} color={null} />;
   // other colours (beige, navy…) are dyed from the black photo when there is one: a dark shirt stands apart from
   // the light backdrop, so the whole shirt is found (a white one blends into it at the shaded sleeve)
-  const src = props.color && dyeSource(props.photo);
-  return src ? <PhotoView {...props} key={src} photo={imgSrc(src)} /> : <PhotoView {...props} />;
+  const src = props.color && dyeSource(props.photo),
+    guide = src && dyeGuide(props.photo);
+  return src ? (
+    <PhotoView {...props} key={src} photo={imgSrc(src)} guide={guide ? imgSrc(guide) : null} />
+  ) : (
+    <PhotoView {...props} />
+  );
 }
 
 function PhotoView({
@@ -833,11 +866,24 @@ function PhotoView({
   onPick,
   onFit,
   color,
+  guide = null,
   className = '',
 }) {
   const cv = useRef(null),
     drag = useRef(null),
     box = useRef(null);
+  const [gimg, setGimg] = useState(null); // the white photo, guiding the dye
+  useEffect(() => {
+    setGimg(null);
+    if (!guide) return;
+    let live = true;
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => live && setGimg(im);
+    im.onerror = () => live && setGimg(false); // no guide: dye as before
+    im.src = guide;
+    return () => (live = false);
+  }, [guide]);
   const [img, setImg] = useState(null),
     [dimg, setDimg] = useState(null),
     [fit, setFit] = useState(null),
@@ -894,9 +940,11 @@ function PhotoView({
   // the photo dyed in the chosen colour, made once per colour
   const shown = (() => {
     if (!img || !fit || !color) return img;
+    if (guide && gimg === null) return null; // wait for the guide: a second, better dye would flicker
     const cache = fit.dyed || (fit.dyed = {}); // a new photo brings a new fit, and so a fresh cache
-    if (!(color in cache)) cache[color] = recolorPhoto(img, fit, color);
-    return cache[color] || img;
+    const key = color + (gimg ? '+g' : '');
+    if (!(key in cache)) cache[key] = recolorPhoto(img, fit, color, gimg || null);
+    return cache[key] || img;
   })();
   useEffect(() => {
     if (shown && fit && cv.current)

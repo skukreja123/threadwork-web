@@ -27,3 +27,29 @@ export const sizeFor = (k) =>
         : /shoulder|chest/i.test(k) && k !== 'Center chest'
           ? 56
           : 90;
+
+/**
+ * Where new text goes when the side already has a main picture (the one in the middle, largest first): right under
+ * it, like "Eid Mubarak" under a moon, or above it when the garment is too short below (a crop tank). Null when
+ * there's no main picture or the text fits neither way; then it takes the next free spot as pictures do.
+ * @param {{x:number,y:number,w:number,h:number}[]} pics the side's pictures: centres and sizes, in garment units
+ * @param {number} ar the text's width over its height
+ * @param {number} top the highest a design may start (below the neckline)
+ * @param {number} hem the lowest a design may end
+ */
+export function textSpot(pics, ar, top, hem) {
+  const main = pics
+    .filter((p) => Math.abs(p.x - 200) < 35 && p.w * p.h > 900)
+    .sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  if (!main) return null;
+  const size = Math.round(Math.min(90, Math.max(50, main.w))),
+    th = ar > 1 ? size / ar : size,
+    gap = 6,
+    below = main.y + main.h / 2 + gap + th / 2,
+    above = main.y - main.h / 2 - gap - th / 2;
+  if (below + th / 2 <= hem)
+    return { x: main.x, y: Math.round(below), size, zone: 'Under the picture' };
+  if (above - th / 2 >= top)
+    return { x: main.x, y: Math.round(above), size, zone: 'Above the picture' };
+  return null;
+}

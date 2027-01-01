@@ -50,6 +50,7 @@ export default function AiPanel({ onDraw, disabled, side, allowance, pro, onUpgr
     [step, setStep] = useState(0),
     [err, setErr] = useState(''),
     [made, setMade] = useState(null),
+    [madeOn, setMadeOn] = useState(side), // the side it went on: the customer may turn the garment afterwards
     box = useRef(null);
   const busy = state === 'drawing',
     ready = text.trim().length > 0 && !busy && !disabled;
@@ -74,11 +75,13 @@ export default function AiPanel({ onDraw, disabled, side, allowance, pro, onUpgr
     if (!ready) return;
     setErr('');
     setState('drawing');
+    const on = side;
     try {
       const suffix = STYLES.find(([k]) => k === style)[2];
       const r = await onDraw(text.trim() + suffix);
       if (!r) return setState('idle');
       setMade(r);
+      setMadeOn(on);
       setState('done');
     } catch (e) {
       setErr(e.message);
@@ -125,7 +128,7 @@ export default function AiPanel({ onDraw, disabled, side, allowance, pro, onUpgr
           <img src={made.src} alt="" />
         </div>
         <div>
-          <p className="ai-done-h">Added to the {side}</p>
+          <p className="ai-done-h">Added to the {madeOn}</p>
           <p className="mu small">
             Drag it on the garment to move it, or change its size in Your pictures.
             {made.remaining != null &&

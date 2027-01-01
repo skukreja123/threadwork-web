@@ -35,6 +35,7 @@ import { download, loadImg, printFile } from '@/lib/design/printSheet';
 import { ORDERS_OPEN } from '@/lib/plan';
 import DeliverySoon from './DeliverySoon';
 import { api, imgSrc, ownPath } from '@/api/client';
+import { useProducts } from '@/api/shopData';
 import { useAuth } from '@/auth/AuthContext';
 import { clearDraft, loadDraft, saveDraft } from '@/utils/draft';
 import { useHistory } from '@/hooks/useHistory';
@@ -48,20 +49,14 @@ import FabricLoader from '@/components/FabricLoader';
 export default function Studio() {
   const { id } = useParams(),
     { user, openLogin } = useAuth(),
-    [p, setP] = useState(null),
-    [err, setErr] = useState('');
-  useEffect(() => {
-    api
-      .products()
-      .then((l) => setP(l.find((x) => x.id === id) || false))
-      .catch((e) =>
-        setErr(
-          e.message === 'Failed to fetch'
-            ? 'The shop server isn’t answering. Start the backend and reload this page.'
-            : e.message
-        )
-      );
-  }, [id]);
+    [list, listErr] = useProducts(),
+    p = list ? list.find((x) => x.id === id) || false : null,
+    err =
+      !list && listErr
+        ? listErr === 'Failed to fetch'
+          ? 'The shop server isn’t answering. Start the backend and reload this page.'
+          : listErr
+        : '';
   if (err)
     return (
       <div className="wrap pad">

@@ -1299,3 +1299,65 @@ test('One shape has its own button and opens the photo tool ready to tap one mot
     'true'
   );
 });
+
+// every request the page makes to the shop's API, by path (without the query)
+const apiCalls = (page) => {
+  const seen = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.startsWith('/api/')) seen.push(u.pathname);
+  });
+  return (p) => seen.filter((x) => x === p).length;
+};
+
+test('moving around the shop asks for the products once, and the gallery and picks once', async ({
+  page,
+}) => {
+  const count = apiCalls(page);
+  await page.goto('/');
+  await page.locator('[href^="/design/"]').first().click();
+  await expect(page.getByRole('group', { name: 'Side of the garment' })).toBeVisible();
+  await page
+    .getByRole('link', { name: /Collection/ })
+    .first()
+    .click();
+  await page.getByRole('link', { name: 'Designs', exact: true }).first().click();
+  await page.getByRole('link', { name: 'About', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Naqsh home' }).first().click();
+  await page.locator('[href^="/design/"]').nth(1).click();
+  await expect(page.getByRole('group', { name: 'Side of the garment' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(count('/api/products')).toBe(1);
+  expect(count('/api/designs/gallery')).toBe(1);
+  expect(count('/api/picks')).toBe(1);
+  expect(count('/api/plans')).toBe(1);
+});
+
+test('the admin portal asks for each list once, even going back to a tab', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem(
+      'tw-user',
+      JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' })
+    );
+  });
+  const count = apiCalls(page);
+  await page.goto('/admin');
+  for (const t of [
+    'Orders',
+    'Products',
+    'Designs',
+    'Customers and staff',
+    'Naqsh Pro',
+    'Messages',
+    'Overview',
+    'Products',
+  ]) {
+    await page.locator('.arail nav button', { hasText: t }).first().click();
+    await page.waitForTimeout(200);
+  }
+  await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible();
+  for (const p of ['orders', 'users', 'messages', 'designs', 'ai-usage', 'products'])
+    expect(count('/api/admin/' + p), p).toBe(1);
+  expect(count('/api/plans')).toBe(1);
+});

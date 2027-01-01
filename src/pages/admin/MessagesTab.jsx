@@ -1,11 +1,10 @@
-import { api } from '@/api/client';
-import useLoad from '@/hooks/useLoad';
+import { useAdmin } from '@/api/adminData';
 
 /*
   Admin: the Messages tab. What people sent from the contact form.
 */
 export function MessagesTab() {
-  const [m, e] = useLoad(api.admin.messages);
+  const [m, e] = useAdmin('messages');
   if (e) return <p className="err">{e}</p>;
   if (!m) return <p>Loading…</p>;
   return (

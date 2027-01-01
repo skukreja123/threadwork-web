@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Flat from '@/components/garment/Flat';
 import { PhotoFitter, colourPhoto, withColourPhoto } from '@/components/garment/PhotoStage';
 import { api, imgSrc } from '@/api/client';
-import useLoad from '@/hooks/useLoad';
+import { shopChanged, useAdmin } from '@/api/adminData';
 
 /*
   Admin: the Products tab. Add and edit products, their photos (and each colour's photo), and line the outline up with each photo.
@@ -43,7 +43,11 @@ export function ProductsTab() {
     imageUrl: '',
     backImageUrl: '',
   };
-  const [l, e, run] = useLoad(api.admin.products),
+  const [l, e, reload] = useAdmin('products'),
+    run = () => {
+      shopChanged(); // the shop shows the change on its next page
+      return reload();
+    },
     [f, setF] = useState(blank),
     [eid, setEid] = useState(null),
     [er, setEr] = useState(''),

@@ -3,9 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { NAQSH_PATH, NAQSH_VIEWBOX } from '@/assets/naqshMark';
 import Flat from '@/components/garment/Flat';
 import { api } from '@/api/client';
+import { useProducts } from '@/api/shopData';
 import { useAuth } from '@/auth/AuthContext';
 import { go } from '@/utils/scroll';
-import { recall, remember } from '@/utils/cache';
 import Safe3D from '@/components/garment/Safe3D';
 import TopDesigns from './TopDesigns';
 import SnapTapWear from './SnapTapWear';
@@ -104,8 +104,7 @@ export default function Home() {
     FAQ = faqList(plans);
   const mark = useMemo(makeMark, []);
   // last visit's products show at once; fresh ones replace them when the server answers
-  const [list, setList] = useState(() => recall('products')),
-    [loadErr, setLoadErr] = useState(''),
+  const [list, listErr, reload] = useProducts(),
     [slow, setSlow] = useState(false), // the server is taking long: it is probably waking up
     [topReady, setTopReady] = useState(false),
     [sec, setSec] = useState('All'),
@@ -113,25 +112,12 @@ export default function Home() {
     [toast, setToast] = useState('');
   const [cf, setCf] = useState({ name: '', email: '', body: '' }),
     [sent, setSent] = useState('');
-  const load = () => {
-    setLoadErr('');
-    api
-      .products()
-      .then((l) => {
-        setList(l);
-        remember('products', l);
-      })
-      .catch((e) => {
-        // with last visit's products on screen, a failed refresh is not worth an error
-        if (recall('products')) return;
-        setLoadErr(
-          e.message === 'Failed to fetch'
-            ? 'The shop isn’t answering right now. Check your connection, then try again.'
-            : e.message
-        );
-      });
-  };
-  useEffect(load, []);
+  // with products on screen (last visit's or this visit's), a failed refresh is not worth an error
+  const loadErr = list
+    ? ''
+    : listErr === 'Failed to fetch'
+      ? 'The shop isn’t answering right now. Check your connection, then try again.'
+      : listErr;
   useEffect(() => {
     if (list) return setSlow(false);
     const t = setTimeout(() => setSlow(true), 5000);
@@ -254,7 +240,7 @@ export default function Home() {
         {loadErr && (
           <div className="notice">
             <p className="err">{loadErr}</p>
-            <button className="btn ghost" onClick={load}>
+            <button className="btn ghost" onClick={reload}>
               Try again
             </button>
           </div>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, imgSrc } from '@/api/client';
+import { refreshAdmin, shopChanged, useAdmin } from '@/api/adminData';
 import { CATEGORIES } from '@/lib/design/savedDesigns';
 
 /*
@@ -18,18 +19,16 @@ const REVIEW_TABS = [
 ];
 export function DesignsTab() {
   const [status, setStatus] = useState('pending'),
-    [list, setList] = useState(null),
-    [err, setErr] = useState(''),
+    [list, loadErr, reload] = useAdmin('designs:' + status),
+    [actErr, setErr] = useState(''),
+    err = actErr || (!list && loadErr) || '',
     [busy, setBusy] = useState(''),
     [sure, setSure] = useState(''); // the design whose Delete is waiting for a second click
   const load = () => {
-    setList(null);
-    api.admin
-      .designs(status)
-      .then(setList)
-      .catch((e) => setErr(e.message));
+    shopChanged(); // the gallery shows the change
+    if (status !== 'pending') refreshAdmin('designs:pending').catch(() => {});
+    return reload();
   };
-  useEffect(load, [status]);
   const act = async (id, patch) => {
     setBusy(id);
     setErr('');

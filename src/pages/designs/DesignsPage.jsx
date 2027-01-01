@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, imgSrc } from '@/api/client';
+import { useGallery, useProducts } from '@/api/shopData';
 import { useAuth } from '@/auth/AuthContext';
 import { CATEGORIES, DESIGN_STATUS } from '@/lib/design/savedDesigns';
 
@@ -49,26 +50,11 @@ function Card({ d, children, badge }) {
 }
 
 function Gallery() {
-  const [list, setList] = useState(null),
-    [err, setErr] = useState(''),
+  const { user } = useAuth(),
     [cat, setCat] = useState(''),
     [prod, setProd] = useState(''),
-    [products, setProducts] = useState([]);
-  useEffect(() => {
-    api
-      .products()
-      .then(setProducts)
-      .catch(() => {});
-  }, []);
-  useEffect(() => {
-    let live = true;
-    setList(null);
-    api.designs
-      .gallery(cat, prod)
-      .then((l) => live && setList(l))
-      .catch((e) => live && setErr(e.message));
-    return () => (live = false);
-  }, [cat, prod]);
+    products = useProducts()[0] || [],
+    [list, err] = useGallery(user?.id, cat, prod);
   return (
     <>
       <div className="dfilters">

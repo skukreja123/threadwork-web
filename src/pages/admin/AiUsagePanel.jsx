@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { api } from '@/api/client';
+import { useAdmin } from '@/api/adminData';
 
 /*
   How much of Cloudflare's free AI allowance is used today: AI pictures drawn since 00:00 UTC (5 AM in Pakistan),
@@ -7,7 +6,6 @@ import { api } from '@/api/client';
   the last 7 days underneath. Checked every minute. Hidden when the server doesn't have the count yet.
 */
 const PK = { timeZone: 'Asia/Karachi' };
-const EVERY = 60_000;
 
 /** "5:00 AM" in Pakistan time, and "in 6 h 14 min". */
 function resetText(iso) {
@@ -27,22 +25,9 @@ export function level(u) {
 }
 
 export default function AiUsagePanel() {
-  const [u, setU] = useState(null),
-    [gone, setGone] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      api.admin
-        .aiUsage()
-        .then((x) => live && setU(x))
-        .catch(() => live && setGone(true)); // an older server without the count: show nothing
-    load();
-    const t = setInterval(load, EVERY);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, []);
+  // shared with the alerts check, which refreshes it every minute; an older server without the count: show nothing
+  const [u, err] = useAdmin('aiUsage'),
+    gone = !!err;
   if (gone || !u) return null;
 
   const lv = level(u),

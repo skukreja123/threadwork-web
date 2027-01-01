@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '@/api/client';
+import { refreshAdmin } from '@/api/adminData';
 
 /*
   The admin's notifications: Pro payment requests, messages, designs waiting for approval, new orders and new
@@ -122,12 +122,15 @@ export default function useAdminAlerts(user) {
     known = useRef(null); // ids already shown, so a desktop notice pops up once per new thing
   const check = useCallback(async () => {
     const opt = (p) => p.catch(() => []);
+    // while the admin is away from the tab, only check if a desktop notice can tell them what came in
+    if (document.hidden && !('Notification' in window && Notification.permission === 'granted'))
+      return;
     const [orders, messages, designs, users, ai] = await Promise.all([
-      opt(api.admin.orders()),
-      admin ? opt(api.admin.messages()) : [],
-      admin ? opt(api.admin.designs('pending')) : [],
-      admin ? opt(api.admin.users()) : [],
-      admin ? api.admin.aiUsage().catch(() => null) : null,
+      opt(refreshAdmin('orders')),
+      admin ? opt(refreshAdmin('messages')) : [],
+      admin ? opt(refreshAdmin('designs:pending')) : [],
+      admin ? opt(refreshAdmin('users')) : [],
+      admin ? refreshAdmin('aiUsage').catch(() => null) : null,
     ]);
     const list = toAlerts({ orders, messages, designs, users, ai });
     // a desktop notice for what arrived since the last check, while the admin is in another tab

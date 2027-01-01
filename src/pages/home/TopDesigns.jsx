@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, imgSrc } from '@/api/client';
+import { useGallery } from '@/api/shopData';
 import { useAuth } from '@/auth/AuthContext';
 import { recall, remember } from '@/utils/cache';
 
@@ -22,16 +23,14 @@ export default function TopDesigns({ onReady }) {
     // where the row is scrolled to: the visible share and its start, as fractions of the whole row
     [view, setView] = useState({ size: 1, at: 0 }),
     edge = { start: view.at < 0.01, end: view.at + view.size > 0.99 };
+  const [all, galleryErr] = useGallery(user?.id);
   useEffect(() => {
-    api.designs
-      .gallery()
-      .then((l) => {
-        const top = l.slice(0, 12);
-        setList(top);
-        remember('top-designs', top);
-      })
-      .catch(() => setList((l) => l || []));
-  }, []);
+    if (all) {
+      const top = all.slice(0, 12);
+      setList(top);
+      remember('top-designs', top);
+    } else if (galleryErr) setList((l) => l || []);
+  }, [all, galleryErr]);
   useEffect(() => {
     if (list) onReady?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps

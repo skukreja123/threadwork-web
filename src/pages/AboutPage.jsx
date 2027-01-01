@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import '@fontsource/noto-nastaliq-urdu/700';
 import { useNavigate } from 'react-router-dom';
 import Flat from '@/components/garment/Flat';
-import { api, imgSrc } from '@/api/client';
+import { imgSrc } from '@/api/client';
+import { useProducts } from '@/api/shopData';
 import { COLORS } from '@/lib/garment/shapes';
 
 const VALUES = [
@@ -56,8 +57,13 @@ function ValueIcon({ kind }) {
 
 export default function About() {
   const navigate = useNavigate();
-  const [product, setProduct] = useState(undefined);
-  const [productError, setProductError] = useState('');
+  const [products, productError] = useProducts();
+  // the first product with a photo; undefined while loading, null when there is none
+  const product = products
+    ? products.find((item) => item.imageUrl || item.backImageUrl) || products[0] || null
+    : productError
+      ? null
+      : undefined;
   const [side, setSide] = useState('front');
 
   useEffect(() => {
@@ -66,20 +72,6 @@ export default function About() {
     return () => {
       document.title = previousTitle;
     };
-  }, []);
-
-  useEffect(() => {
-    api
-      .products()
-      .then((products) =>
-        setProduct(
-          products.find((item) => item.imageUrl || item.backImageUrl) || products[0] || null
-        )
-      )
-      .catch((error) => {
-        setProduct(null);
-        setProductError(error.message);
-      });
   }, []);
 
   return (

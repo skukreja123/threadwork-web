@@ -16,7 +16,8 @@ const cachedPlans = () => {
 
 /*
   Who is logged in, for every page: useAuth() gives
-  { user, setUser, logout, openLogin, plan, refreshPlan, openUpgrade, plans, setPlansInfo }.
+  { user, setUser, logout, openLogin, plan, refreshPlan, openUpgrade, plans, plansInfo, setPlansInfo }.
+  plansInfo is the server's own plan settings from this visit (null until it answers), for the admin's Pro page.
   openLogin() shows the login popup over the current page.
   plan is the signed-in user's plan and what's used ({ plan, pro_until, ai, designs }), or null.
   openUpgrade(reason) shows Naqsh Pro and how to pay; reason ('ai' or 'designs') says what ran out.
@@ -30,9 +31,11 @@ export function AuthProvider({ children }) {
     [open, setOpen] = useState(false),
     [plan, setPlan] = useState(null),
     [upgrade, setUpgrade] = useState(null), // null: closed; otherwise why it opened
-    [info, setInfo] = useState(cachedPlans);
+    [info, setInfo] = useState(cachedPlans),
+    [plansFresh, setPlansFresh] = useState(false); // the server has answered this visit
   const setPlansInfo = useCallback((i) => {
     setInfo(i);
+    setPlansFresh(true);
     try {
       localStorage.setItem(PLANS_KEY, JSON.stringify(i));
     } catch {
@@ -72,6 +75,7 @@ export function AuthProvider({ children }) {
         refreshPlan,
         openUpgrade,
         plans,
+        plansInfo: plansFresh ? info : null,
         setPlansInfo,
       }}
     >

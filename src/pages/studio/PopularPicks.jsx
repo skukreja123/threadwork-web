@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { api, imgSrc } from '@/api/client';
+import { useState } from 'react';
+import { imgSrc } from '@/api/client';
+import { usePicks } from '@/api/shopData';
 import { TOPICS, isDark, pickPng, pickUrl } from '@/lib/design/picks';
 
 /*
@@ -20,17 +21,12 @@ const FEW = 6; // picks shown before Show all
  * @param {string} p.fabric the fabric colour, #rrggbb
  */
 export default function PopularPicks({ onAdd, disabled, fabric }) {
-  const [picks, setPicks] = useState(null),
+  const [picked, picksErr] = usePicks(),
+    picks = picked || (picksErr ? [] : null),
     [topic, setTopic] = useState(null),
     [kind, setKind] = useState('all'),
     [more, setMore] = useState(false),
     [err, setErr] = useState('');
-  useEffect(() => {
-    api
-      .picks()
-      .then(setPicks)
-      .catch(() => setPicks([]));
-  }, []);
   if (!picks || !picks.length) return null;
 
   const dark = isDark(fabric),

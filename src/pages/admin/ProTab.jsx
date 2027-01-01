@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
+import { useAdmin } from '@/api/adminData';
 import { useAuth } from '@/auth/AuthContext';
 import { rs } from '@/lib/plan';
 
@@ -9,30 +10,31 @@ import { rs } from '@/lib/plan';
   have Pro keep their months. The limits (10 / 100) are the server's settings.
 */
 export function ProTab({ onCustomers }) {
-  const { plans, setPlansInfo } = useAuth(),
+  const { plans, plansInfo, setPlansInfo } = useAuth(),
+    [users] = useAdmin('users'),
+    pros = users ? users.filter((x) => x.plan === 'pro').length : null,
     [f, setF] = useState(null),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(''),
-    [err, setErr] = useState(''),
-    [pros, setPros] = useState(null);
-  // start from the server's current values
+    [err, setErr] = useState('');
+  // start from the server's current values, as the whole site already has them (no second request)
   useEffect(() => {
-    api
-      .plans()
-      .then((i) =>
-        setF({
-          proPrice: String(i.pro_price),
-          jazzcash: i.jazzcash || '',
-          easypaisa: i.easypaisa || '',
-          payName: i.pay_name || '',
-        })
-      )
-      .catch((e) => setErr(e.message));
-    api.admin
-      .users()
-      .then((u) => setPros(u.filter((x) => x.plan === 'pro').length))
-      .catch(() => {});
-  }, []);
+    if (plansInfo && !f)
+      setF({
+        proPrice: String(plansInfo.pro_price),
+        jazzcash: plansInfo.jazzcash || '',
+        easypaisa: plansInfo.easypaisa || '',
+        payName: plansInfo.pay_name || '',
+      });
+  }, [plansInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the site's own request hasn't answered (the server is waking up, or it failed): ask once here
+  useEffect(() => {
+    if (!plansInfo)
+      api
+        .plans()
+        .then(setPlansInfo)
+        .catch((e) => setErr(e.message));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!f) return err ? <p className="err">{err}</p> : <p>Loading…</p>;
   const set = (k) => (e) => {
     setF({ ...f, [k]: e.target.value });

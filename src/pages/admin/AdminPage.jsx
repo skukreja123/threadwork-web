@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
 import AdminOverview from './AdminOverview';
-import useLoad from '@/hooks/useLoad';
+import { useAdmin } from '@/api/adminData';
 import { OrdersTab } from './OrdersTab';
 import { ProductsTab } from './ProductsTab';
 import { UsersTab } from './UsersTab';
@@ -51,7 +50,7 @@ const TABS = [
 /** The staff workbench: a rail on the left, the chosen page on the right. Staff see the overview and orders. */
 function Portal({ user }) {
   const [tab, setTab] = useState('overview'),
-    [o, e, run] = useLoad(api.admin.orders),
+    [o, e, run] = useAdmin('orders'),
     [filter, setFilter] = useState({ status: 'all', q: '' });
   const tabs = TABS.filter((t) => !t[2] || user.role === 'admin'),
     waiting = o ? o.filter((x) => x.status === 'new').length : 0,

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, imgSrc } from '@/api/client';
+import { shopChanged, useAdmin } from '@/api/adminData';
+import { setShared } from '@/api/shared';
 import { cutBackground } from '@/lib/garment/shapes';
 import { TOPICS } from '@/lib/design/picks';
 
@@ -186,27 +188,26 @@ function PickForm({ start, onSaved, onCancel }) {
 }
 
 export function PicksTab() {
-  const [list, setList] = useState(null),
-    [err, setErr] = useState(''),
+  const [list, loadErr, reload] = useAdmin('picks'),
+    [actErr, setErr] = useState(''),
+    err = actErr || (!list && loadErr) || '',
     [edit, setEdit] = useState(null), // null, 'new', or the pick being edited
     [sure, setSure] = useState(''), // the pick whose Delete is waiting for a second click
     [busy, setBusy] = useState('');
-  const load = () =>
-    api.admin
-      .picks()
-      .then(setList)
-      .catch((e) => setErr(e.message));
-  useEffect(() => {
-    load();
-  }, []);
+  const load = () => {
+    shopChanged(); // the studio shows the change
+    return reload();
+  };
   const run = async (id, job) => {
     setBusy(id);
     setErr('');
     setSure('');
     try {
       const r = await job();
-      if (Array.isArray(r)) setList(r);
-      else await load();
+      if (Array.isArray(r)) {
+        setShared('admin:picks', r);
+        shopChanged();
+      } else await load();
     } catch (e) {
       setErr(e.message);
     }

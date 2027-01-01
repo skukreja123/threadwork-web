@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '@/api/client';
-import useLoad from '@/hooks/useLoad';
+import { useAdmin } from '@/api/adminData';
 import { longDate } from '@/lib/plan';
 
 /*
@@ -11,7 +11,7 @@ import { longDate } from '@/lib/plan';
 const MONTHS = [1, 3, 6, 12];
 
 export function UsersTab({ me }) {
-  const [u, e, run] = useLoad(api.admin.users),
+  const [u, e, run] = useAdmin('users'),
     [q, setQ] = useState(''),
     [proOnly, setProOnly] = useState(false);
   if (e) return <p className="err">{e}</p>;

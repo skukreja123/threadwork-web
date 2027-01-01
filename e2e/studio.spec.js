@@ -1234,3 +1234,15 @@ test('while a piece loads, the studio shows the stitching animation, then says t
     timeout: 10000,
   });
 });
+
+test('a link at the bottom of a page opens the next page at its top', async ({ page }) => {
+  await page.goto('/');
+  const about = page
+    .getByRole('navigation', { name: 'Footer navigation' })
+    .getByRole('link', { name: 'About' });
+  await about.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  await about.click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});

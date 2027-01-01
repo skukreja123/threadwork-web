@@ -1150,6 +1150,56 @@ test('the Front and Back switch stays clickable above the preview on a short des
   await side.getByRole('button', { name: 'Front' }).click({ timeout: 5000 });
 });
 
+test('admin: the crop tank outline has shoulder dots that widen the shoulders, and a reset', async ({
+  page,
+}) => {
+  await page.route('**/uploads/**', (route) =>
+    route.fulfill({
+      path: path.join(here, 'fixtures', 'scene.jpg'),
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
+    })
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem('tw-token', 'test-token');
+    localStorage.setItem(
+      'tw-user',
+      JSON.stringify({ id: 'u1', name: 'Test Admin', role: 'admin' })
+    );
+  });
+  await page.goto('/admin');
+  await page.locator('.arail nav button', { hasText: 'Products' }).click();
+  await page.selectOption('#pb', 'crop');
+  await page.locator('#pi').setInputFiles(path.join(here, 'fixtures', 'scene.jpg'));
+  const cv = page.locator('.fitter canvas').first();
+  await expect(cv).toBeVisible();
+  await expect(page.getByText('Drag the white dot on either shoulder')).toBeVisible();
+  // find the left shoulder dot: the white ring on the Shoulders line, left of centre
+  const spot = await cv.evaluate((c) => {
+    const g = c.getContext('2d'),
+      d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++)
+      for (let x = 0; x < c.width / 2; x++) {
+        const i = (y * c.width + x) * 4;
+        if (d[i] > 250 && d[i + 1] > 250 && d[i + 2] > 250) {
+          const j = ((y + 7) * c.width + x) * 4; // the navy ring just below a white centre
+          if (d[j] < 60 && d[j + 1] < 60 && d[j + 2] > 60) return { x, y: y + 3, w: c.width };
+        }
+      }
+    return null;
+  });
+  expect(spot).not.toBeNull();
+  const box = await cv.boundingBox(),
+    k = box.width / spot.w,
+    sx = box.x + spot.x * k,
+    sy = box.y + spot.y * k;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx - 30, sy, { steps: 6 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Reset the shoulders' }).click();
+  await expect(page.getByRole('button', { name: 'Reset the shoulders' })).toHaveCount(0);
+});
+
 test('the studio always opens with the real product photo as the big view', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tw-3d', 'force'));
   await page.route('**/api/products', async (route) => {

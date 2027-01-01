@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { anatomy, designBox, embroider, filledPath, pointsOf } from '@/lib/garment/drawing';
+import { anatomy, designBox, embroider, filledPath, mirror, pointsOf } from '@/lib/garment/drawing';
 import { imgSrc } from '@/api/client';
 import { SLEEVE_NAMES, SLEEVE_STYLES } from '@/lib/garment/shapes';
 
@@ -254,7 +254,8 @@ export function manualFit(url) {
       a.length === 4 && a.every(Number.isFinite)
         ? { L: { a: a[0], k: a[1] }, R: { a: a[2], k: a[3] } }
         : null;
-  const sl = params(url).get('sl');
+  const sl = params(url).get('sl'),
+    shw = Number(params(url).get('sh'));
   return {
     cx: +m[1],
     top: +m[2],
@@ -262,6 +263,7 @@ export function manualFit(url) {
     w: m[4] ? +m[4] : null,
     arms,
     sl: ['none', 'short', 'full'].includes(sl) ? sl : null,
+    sh: Number.isFinite(shw) && shw >= 0.6 && shw <= 1.6 ? shw : 1, // shoulder width, 1 = as drawn
   };
 }
 export const withFit = (url, mf) => {
@@ -278,6 +280,8 @@ export const withFit = (url, mf) => {
   else ps.delete('arms');
   if (mf.sl) ps.set('sl', mf.sl);
   else ps.delete('sl');
+  if (mf.sh && Math.abs(mf.sh - 1) > 0.005) ps.set('sh', (+mf.sh).toFixed(3));
+  else ps.delete('sh');
   return build(url, ps);
 };
 
@@ -319,6 +323,36 @@ export function armWarp(pid, sleeve, arms) {
     };
   };
 }
+/**
+ * Wider or narrower shoulders than the drawn outline (a tank whose straps sit further out, a dropped shoulder):
+ * the top of the garment spreads out from the centre by sh at the shoulder line, fading back to the drawn
+ * width at the armpit, so the body below and the hem don't move. Works in garment units.
+ */
+export function shoulderWarp(pid, sleeve, sh) {
+  if (!sh || Math.abs(sh - 1) < 0.005) return null;
+  const A = anatomy(pid, sleeve),
+    S = A.shoulder,
+    P = A.armpit,
+    half = 200 - S.x;
+  return (x, y) => {
+    let t = y <= S.y ? 1 : y >= P.y ? 0 : (P.y - y) / (P.y - S.y);
+    t = t * t * (3 - 2 * t);
+    if (!t) return { x, y };
+    const c = Math.max(-half, Math.min(half, x - 200)); // sleeves past the shoulder move with it
+    return { x: x + c * (sh - 1) * t, y };
+  };
+}
+/** Everything a hand-marked fit changes in the outline's shape: the shoulders' width, then the sleeves' turn. */
+export function fitWarp(pid, sleeve, mf) {
+  const a = armWarp(pid, sleeve, mf.arms),
+    w = shoulderWarp(pid, sleeve, mf.sh);
+  if (!a && !w) return null;
+  return (x, y) => {
+    const q = a ? a(x, y) : { x, y },
+      r = w ? w(x, y) : { x, y }; // the shoulder spread is measured where the point started
+    return { x: q.x + (r.x - x), y: q.y };
+  };
+}
 export const COLOR_KEYS = { '#ffffff': 'white', '#1b1b1f': 'black' };
 /** The photo of this product in the given colour, if one was uploaded. */
 export const colourPhoto = (url, hex) => {
@@ -336,7 +370,7 @@ export const colourPhotoFitted = (url, hex) => {
   if (!alt) return null;
   const from = params(url),
     keep = new URLSearchParams();
-  for (const k of ['fit', 'arms', 'sl']) if (from.get(k)) keep.set(k, from.get(k));
+  for (const k of ['fit', 'arms', 'sl', 'sh']) if (from.get(k)) keep.set(k, from.get(k));
   const frag = keep.toString().replace(/%2C/g, ',');
   return frag ? alt + '#' + frag : alt;
 };
@@ -381,7 +415,7 @@ export function fitPhoto(img, pid, sleeve, url) {
     pm,
     s,
     sx,
-    warp: armWarp(pid, sl, mf.arms),
+    warp: fitWarp(pid, sl, mf),
     cx: mf.cx * W,
     top: mf.top * H,
     hemY: mf.hem * H, // the hem marked by hand: dyeing stops here, so dark trousers keep their colour
@@ -975,7 +1009,8 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
   const [img, setImg] = useState(null),
     [mf, setMf] = useState(null);
   const styles = SLEEVE_STYLES(pid),
-    sl = pid === 'hoodie' ? 'full' : (mf && mf.sl) || (manualFit(photo) || {}).sl || sleeve;
+    // a shape made in one sleeve style only (the hoodie, the crop tank) is always fitted in that style
+    sl = styles.length === 1 ? styles[0] : (mf && mf.sl) || (manualFit(photo) || {}).sl || sleeve;
   useEffect(() => {
     const im = new Image();
     im.crossOrigin = 'anonymous';
@@ -983,7 +1018,7 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
       setImg(im);
       const given = manualFit(photo);
       if (given) return setMf({ ...given, arms: given.arms || NO_ARMS });
-      const sl = pid === 'hoodie' ? 'full' : sleeve;
+      const sl = styles.length === 1 ? styles[0] : sleeve;
       const f = fitPhoto(im, pid, sl); // start from the automatic guess
       setMf({
         cx: f.cx / f.W,
@@ -1011,7 +1046,7 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
       s = ((mf.hem - mf.top) * H) / (pm.hem - pm.top),
       sx = mf.w ? (mf.w * W) / body : s;
     // the 3D shirt's outline, laid over the photo with this fit, sleeves turned as set
-    const warp = armWarp(pid, sl, mf.arms),
+    const warp = fitWarp(pid, sl, mf),
       at = (p) => {
         const q = warp ? warp(p.x, p.y) : p;
         return [mf.cx * W + (q.x - 200) * sx, mf.top * H + (q.y - pm.top) * s];
@@ -1071,6 +1106,17 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
         g.strokeStyle = '#1d2357';
         g.stroke();
       }
+    // a handle on each shoulder point: drag it out or in to widen or narrow the shoulders
+    for (const m of [false, true]) {
+      const [hx, hy] = at(m ? mirror(A.shoulder) : A.shoulder);
+      g.beginPath();
+      g.arc(hx, hy, 7, 0, Math.PI * 2);
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.lineWidth = 3;
+      g.strokeStyle = '#1d2357';
+      g.stroke();
+    }
     const line = (x0, y0, x1, y1, col, label) => {
       g.strokeStyle = col;
       g.lineWidth = 2;
@@ -1118,7 +1164,7 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
   const cuffHit = (p) => {
     if (anatomy(pid, sl).bare) return null;
     const u = units(p),
-      warp = armWarp(pid, sl, mf.arms);
+      warp = fitWarp(pid, sl, mf);
     for (const k of ['L', 'R']) {
       const c = cuffOf(u.A, k),
         q = warp ? warp(c.x, c.y) : c;
@@ -1126,8 +1172,23 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
     }
     return null;
   };
+  /** The shoulder handle under the pointer, if any. */
+  const shoulderHit = (p) => {
+    const u = units(p),
+      warp = fitWarp(pid, sl, mf),
+      S = u.A.shoulder;
+    return [S, mirror(S)].some((c) => {
+      const q = warp ? warp(c.x, c.y) : c;
+      return Math.hypot((q.x - u.x) * u.sx, (q.y - u.y) * u.s) < 14;
+    });
+  };
   const down = (e) => {
     if (!mf) return;
+    if (shoulderHit(pos(e))) {
+      drag.current = 'sh';
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
     const ck = cuffHit(pos(e));
     if (ck) {
       drag.current = 'arm' + ck;
@@ -1151,6 +1212,14 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
     if (!drag.current) return;
     const p = pos(e),
       k = drag.current;
+    if (k === 'sh') {
+      // the shoulder point follows the pointer sideways: its distance from the centre sets the width
+      const u = units(p),
+        half = 200 - u.A.shoulder.x,
+        v = Math.abs(u.x - 200) / half;
+      setMf((m) => ({ ...m, sh: Math.max(0.6, Math.min(1.6, v)) }));
+      return;
+    }
     if (k.startsWith('arm')) {
       // the sleeve turns to point at the pointer and stretches to reach it, measured from the shoulder point
       const side = k.slice(3),
@@ -1218,8 +1287,9 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
       <p className="cap">
         Pick the sleeves the shirt in the photo has, then drag the lines until the yellow outline
         sits on the shirt: Shoulders on the shoulder seam, Hem on the bottom edge, Sides on the
-        body’s edges below the arms. Then drag the yellow dot on each cuff to line the sleeve up
-        with the arm. Pictures then land on the photo where they sit on the 3D shirt.
+        body’s edges below the arms. Drag the white dot on either shoulder to make the shoulders
+        wider or narrower. Then drag the yellow dot on each cuff to line the sleeve up with the arm.
+        Pictures then land on the photo where they sit on the 3D shirt.
       </p>
       {mf && (mf.arms.L.a || mf.arms.R.a || mf.arms.L.k !== 1 || mf.arms.R.k !== 1) ? (
         <button
@@ -1232,6 +1302,19 @@ export function PhotoFitter({ photo, pid, sleeve = 'short', onChange }) {
           }}
         >
           Reset the sleeves
+        </button>
+      ) : null}
+      {mf && Math.abs((mf.sh || 1) - 1) > 0.005 ? (
+        <button
+          type="button"
+          className="textbtn"
+          onClick={() => {
+            const next = { ...mf, sh: 1 };
+            setMf(next);
+            onChange(withFit(photo, next));
+          }}
+        >
+          Reset the shoulders
         </button>
       ) : null}
     </div>

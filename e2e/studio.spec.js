@@ -1217,3 +1217,20 @@ test('the studio always opens with the real product photo as the big view', asyn
   await page.reload();
   await expect(page.locator('.views')).toHaveClass(/main-photo/);
 });
+
+test('while a piece loads, the studio shows the stitching animation, then says the server is waking', async ({
+  page,
+}) => {
+  await page.route('**/api/products**', async (route) => {
+    await new Promise((r) => setTimeout(r, 7500));
+    await route.continue();
+  });
+  await page.goto('/design/p-tee');
+  const loader = page.getByRole('status').filter({ hasText: 'Laying out the fabric…' });
+  await expect(loader).toBeVisible();
+  await expect(loader.locator('svg')).toBeVisible();
+  await expect(page.getByText('Waking up the workshop.')).toBeVisible({ timeout: 7000 });
+  await expect(page.getByRole('group', { name: 'Side of the garment' })).toBeVisible({
+    timeout: 10000,
+  });
+});

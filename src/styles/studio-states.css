@@ -84,3 +84,73 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* ---------- while a piece loads: a needle stitches a shirt ---------- */
+.floader {
+  min-height: 56vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 40px 20px;
+  text-align: center;
+}
+.floader-art {
+  width: 180px;
+  overflow: visible;
+}
+.floader-cloth {
+  fill: #f7f3ea;
+  stroke: #1d2357;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.floader-stitch {
+  fill: none;
+  stroke: #d9a85b;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 6 5;
+  animation: floader-thread 0.5s linear infinite;
+  transform: scale(0.86);
+  transform-origin: 90px 90px;
+}
+.floader-needle {
+  offset-path: path(
+    'M72.8 33.2L47 43.6L31.5 74.5L47 83.1L55.6 69.4L55.6 139.9L124.4 139.9L124.4 69.4L133 83.1L148.5 74.5L133 43.6L107.2 33.2Q90 48.7 72.8 33.2Z'
+  );
+  offset-rotate: 0deg;
+  animation: floader-sew 2.6s linear infinite;
+}
+.floader-label {
+  margin: 0;
+  font: 700 1.25rem var(--display);
+  color: var(--indigo, #1d2357);
+}
+.floader-slow {
+  margin: 0;
+  max-width: 30rem;
+  color: var(--stone);
+}
+@keyframes floader-thread {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+@keyframes floader-sew {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floader-stitch,
+  .floader-needle {
+    animation: none;
+  }
+  .floader-needle {
+    display: none;
+  }
+}

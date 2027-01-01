@@ -14,13 +14,14 @@ import OpenDesignPage from '@/pages/OpenDesignPage';
 import ProPage from '@/pages/pro/ProPage';
 import PaymentSoonPage from '@/pages/PaymentSoonPage';
 import Footer from '@/components/layout/Footer';
+import FabricLoader from '@/components/FabricLoader';
 import WhatsAppButton from '@/components/layout/WhatsAppButton';
 // the studio and the admin portal carry three.js and the photo tools: they load only when someone opens them
 const Studio = lazy(() => import('@/pages/studio/StudioPage'));
 const Admin = lazy(() => import('@/pages/admin/AdminPage'));
 const Loading = () => (
   <main className="page-loading" aria-busy="true">
-    <p>Loading…</p>
+    <FabricLoader label="Loading…" />
   </main>
 );
 export default function App() {

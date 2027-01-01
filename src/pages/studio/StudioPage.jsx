@@ -42,6 +42,7 @@ import usePixels from '@/hooks/usePixels';
 import useEmbroideryCheck from './useEmbroideryCheck';
 import Icon from './SourceIcon';
 import { EMPTY, MAX_LAYERS, MIN_SIZE, asLayers, newId, sizeFor } from './layers';
+import FabricLoader from '@/components/FabricLoader';
 
 export default function Studio() {
   const { id } = useParams(),
@@ -70,7 +71,7 @@ export default function Studio() {
   if (p === null)
     return (
       <div className="wrap pad">
-        <p className="mu">Laying out the fabric…</p>
+        <FabricLoader />
       </div>
     );
   if (!p)

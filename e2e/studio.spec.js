@@ -1199,3 +1199,21 @@ test('admin: the crop tank outline has shoulder dots that widen the shoulders, a
   await page.getByRole('button', { name: 'Reset the shoulders' }).click();
   await expect(page.getByRole('button', { name: 'Reset the shoulders' })).toHaveCount(0);
 });
+
+test('the studio always opens with the real product photo as the big view', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tw-3d', 'force'));
+  await page.route('**/api/products', async (route) => {
+    const list = await (await route.fetch()).json();
+    list.find((p) => p.id === 'p-tee').imageUrl = '/uploads/tee.jpg';
+    await route.fulfill({ json: list });
+  });
+  await page.route('**/uploads/tee.jpg', (route) =>
+    route.fulfill({ path: path.join(here, 'fixtures', 'scene.jpg') })
+  );
+  await page.goto('/design/p-tee');
+  await expect(page.locator('.views')).toHaveClass(/main-photo/);
+  await page.getByRole('button', { name: 'Show 3D larger' }).click();
+  await expect(page.locator('.views')).toHaveClass(/main-3d/);
+  await page.reload();
+  await expect(page.locator('.views')).toHaveClass(/main-photo/);
+});
